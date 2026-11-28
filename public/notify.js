@@ -16,6 +16,7 @@
  */
 import { api } from './api.js';
 import { esc, fmtDateTime, toast } from './ui.js';
+import { freshRows, soundPlan } from './bell-rules.js?v=1';
 
 let started = false;
 let timer = null;
@@ -24,12 +25,21 @@ let soundOn = true;
 // the same rows — or a reload that lists yesterday's notifications — never plays
 // a second sound or opens a second chat popup for the same event.
 const announced = new Set();
+// Bookings whose bell has already rung. One booking produces several rows over
+// its life (request, selection, confirmation); this keeps it to one sound.
+const sounded = new Set();
 let seeded = false;
 let audioContext = null;
+// Mobile browsers only allow audio after a real gesture. Once unlocked we
+// remember it, so the worker is never asked to enable the sound again.
+let audioUnlocked = false;
+let audioArmed = false;
+let ringCount = 0;
+const AUDIO_FLAG = 'wb:bell-audio';
 
 // Poll often enough that a new booking or message is noticed while the driver is
 // using the app, without turning the bell into a busy loop.
-const POLL_MS = 7000;
+const POLL_MS = 5000;
 
 /** Bell button + slide-down list. Safe to re-render: listeners are delegated. */
 export function bellHtml() {
@@ -52,32 +62,144 @@ export function bellHtml() {
   </div>`;
 }
 
-function chime() {
+function audioCtx() {
+  if (audioContext) return audioContext;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!audioContext) audioContext = new Ctx();
-    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-    const now = audioContext.currentTime;
+    audioContext = new Ctx();
+  } catch {
+    audioContext = null;
+  }
+  return audioContext;
+}
+
+function rememberUnlocked() {
+  audioUnlocked = true;
+  try {
+    localStorage.setItem(AUDIO_FLAG, '1');
+  } catch {
+    // Private mode: the sound still works for this session.
+  }
+  paintAudio();
+}
+
+/**
+ * Unlock audio inside a real user gesture. Chrome and mobile Safari refuse to
+ * start an AudioContext created outside one, so the first tap or key press of
+ * the session runs a silent zero-length blip. Nothing is prompted, no extra
+ * button is added, and the existing sound preference is untouched.
+ */
+export function unlockBellAudio() {
+  if (audioUnlocked) return true;
+  const ctx = audioCtx();
+  if (!ctx) return false;
+  try {
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {
+    // Some browsers dislike a zero-length buffer; resume() below still counts.
+  }
+  if (ctx.state === 'running') {
+    rememberUnlocked();
+    return true;
+  }
+  ctx
+    .resume()
+    .then(() => {
+      if (ctx.state === 'running') rememberUnlocked();
+    })
+    .catch(() => {});
+  return false;
+}
+
+/** Arm the unlock on the first interaction of this page load, then stand down. */
+function armAudio() {
+  if (audioArmed) return;
+  audioArmed = true;
+  const detach = () => {
+    document.removeEventListener('pointerdown', gesture, true);
+    document.removeEventListener('keydown', gesture, true);
+    document.removeEventListener('touchstart', gesture, true);
+  };
+  function gesture() {
+    if (audioUnlocked || unlockBellAudio()) detach();
+  }
+  document.addEventListener('pointerdown', gesture, true);
+  document.addEventListener('keydown', gesture, true);
+  document.addEventListener('touchstart', gesture, true);
+}
+
+function chime() {
+  const ctx = audioCtx();
+  if (!ctx) return;
+  const play = () => {
+    if (ctx.state !== 'running') return;
+    const now = ctx.currentTime;
     // Two rising notes: audible without being intrusive.
     [
       { at: 0, hz: 880 },
       { at: 0.16, hz: 1180 }
     ].forEach(({ at, hz }) => {
-      const osc = audioContext.createOscillator();
-      const gain = audioContext.createGain();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.value = hz;
       gain.gain.setValueAtTime(0.0001, now + at);
       gain.gain.exponentialRampToValueAtTime(0.22, now + at + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.22);
-      osc.connect(gain).connect(audioContext.destination);
+      osc.connect(gain).connect(ctx.destination);
       osc.start(now + at);
       osc.stop(now + at + 0.24);
     });
-  } catch {
-    // Audio is a nicety; never break the page for it.
+  };
+  if (ctx.state === 'running') play();
+  else ctx.resume().then(play).catch(() => {});
+}
+
+/**
+ * The ride booking bell: a short two-strike ring built from a triangle strike
+ * plus two soft partials, so it reads as a bell on a phone speaker without
+ * being loud. Generated in the browser — no audio file to download.
+ */
+function ringBell() {
+  const ctx = audioCtx();
+  if (!ctx) return false;
+  const play = () => {
+    if (ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    for (const at of [0, 0.2]) {
+      [1046.5, 1568, 2093].forEach((hz, index) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = index === 0 ? 'triangle' : 'sine';
+        osc.frequency.value = hz;
+        gain.gain.setValueAtTime(0.0001, now + at);
+        gain.gain.exponentialRampToValueAtTime(index === 0 ? 0.16 : 0.05, now + at + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + at + (index === 0 ? 0.9 : 0.55));
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + at);
+        osc.stop(now + at + 1);
+      });
+    }
+  };
+  if (ctx.state === 'running') {
+    play();
+    return true;
   }
+  ctx.resume().then(play).catch(() => {});
+  return false;
+}
+
+/** Live-check diagnostics: audio state and how many times the bell rang. */
+function paintAudio() {
+  const root = document.getElementById('notif-bell');
+  if (!root) return;
+  root.dataset.bellAudio = audioUnlocked ? 'unlocked' : 'locked';
+  root.dataset.bellRings = String(ringCount);
 }
 
 function paintBadge(unread) {
@@ -86,6 +208,7 @@ function paintBadge(unread) {
   const count = Number(unread) || 0;
   badge.textContent = count > 99 ? '99+' : String(count);
   badge.hidden = count === 0;
+  paintAudio();
 }
 
 function itemHtml(row) {
@@ -136,14 +259,23 @@ function announceNew(rows) {
     for (const row of rows) if (row && row.id) announced.add(row.id);
     return;
   }
-  const fresh = [];
-  for (const row of rows) {
-    if (!row || !row.id || announced.has(row.id)) continue;
-    announced.add(row.id);
-    fresh.push(row);
-  }
+  const fresh = freshRows(rows, announced);
+  for (const row of fresh) announced.add(row.id);
   if (!fresh.length) return;
-  if (soundOn) chime();
+
+  // One sound per batch. The booking bell rings only for a booking this worker
+  // has not been alerted about yet; chat keeps the existing soft chime. With
+  // notifications OFF nothing is played, while badge, toast and chat popup stay.
+  const plan = soundPlan(fresh, sounded, soundOn);
+  if (plan.ring) {
+    ringCount += 1;
+    ringBell();
+    if (sounded.size > 500) sounded.clear();
+    for (const key of plan.keys) sounded.add(key);
+    paintAudio();
+  } else if (plan.chime) {
+    chime();
+  }
 
   for (const row of fresh) {
     const bookingId = chatBookingId(row);
@@ -193,9 +325,20 @@ function closePanel() {
 export function initNotifications() {
   if (started) {
     refresh({ announce: false });
+    paintAudio();
     return;
   }
   started = true;
+
+  // Mobile browsers only allow audio after a gesture: arm the unlock for the
+  // first tap/keypress, and resume silently when the worker already enabled it.
+  armAudio();
+  try {
+    if (localStorage.getItem(AUDIO_FLAG) === '1') unlockBellAudio();
+  } catch {
+    // Storage unavailable: armAudio still handles the first gesture.
+  }
+  paintAudio();
 
   document.addEventListener('click', async (event) => {
     const toggle = event.target.closest('[data-bell-toggle]');
@@ -255,6 +398,14 @@ export function initNotifications() {
 
   timer = setInterval(() => refresh(), POLL_MS);
   if (timer.unref) timer.unref();
+
+  // Coming back to the app checks at once instead of waiting for the next poll,
+  // so a booking that arrived while the phone was locked shows immediately.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
+  });
+  window.addEventListener('focus', () => refresh());
+
   refresh({ announce: false });
 }
 
