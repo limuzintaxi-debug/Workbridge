@@ -615,6 +615,19 @@ export async function driverBookingsView(ctx) {
     ? pastBookings.map((booking) => driverCard(booking)).join('')
     : '<div class="empty">No previous bookings.</div>';
 
+  // Under Special Services the owner has switched the booking system off, so
+  // this panel keeps no Booking History button or section. Nothing is deleted:
+  // the stored rides reappear as soon as the owner switches back to Book a Car.
+  const specialMode = Boolean(ctx && ctx.meta && ctx.meta.booking_mode === 'special_services');
+  const historySwitch = specialMode
+    ? ''
+    : '<button class="btn btn-ghost" type="button" data-pane="history">Booking History</button>';
+  const historyPane = specialMode
+    ? ''
+    : `<div data-pane-body="history" hidden>
+          <h2>Booking History</h2>${historyHtml}
+        </div>`;
+
   return {
     title: 'Bookings',
     html: panelShell({
@@ -625,14 +638,12 @@ export async function driverBookingsView(ctx) {
       body: `<h2>Open booking requests</h2>${availableHtml}
         <div class="btn-row" id="driver-booking-switch" style="margin:16px 0">
           <button class="btn btn-navy" type="button" data-pane="current">My Bookings</button>
-          <button class="btn btn-ghost" type="button" data-pane="history">Booking History</button>
+          ${historySwitch}
         </div>
         <div data-pane-body="current">
           <h2>My bookings</h2>${currentHtml}
         </div>
-        <div data-pane-body="history" hidden>
-          <h2>Booking History</h2>${historyHtml}
-        </div>`
+        ${historyPane}`
     }),
     mount: () => {
       // Past rides stay closed until Booking History is pressed.
