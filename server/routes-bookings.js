@@ -31,6 +31,7 @@ import {
   openOffers,
   bookingMode,
   bookingEnabled,
+  rideBookingEnabled,
   rideBookingOpen
 } from './bookings.js';
 import { saveSettings } from './store.js';
@@ -51,38 +52,39 @@ function rideClosed(res) {
   });
 }
 
+function bookingDisabled(res) {
+  return res.status(409).json({
+    error: 'booking_disabled',
+    message: 'Book a Car is unavailable. The owner has switched the booking button to Special Feature.'
+  });
+}
+
 /**
- * The global ride booking switch. Every booking mutation and every booking read
- * passes through it, so closing the platform cannot be bypassed with an old
- * link, a bookmark or a direct API call. Stored bookings are never deleted by
- * the switch — only the owner can remove a historical record.
+ * The booking gates. Every booking mutation and every booking read passes
+ * through here, so closing the platform cannot be bypassed with an old link, a
+ * bookmark or a direct API call. Stored bookings are never deleted by either
+ * gate — only the owner can remove a historical record.
+ *
+ * The error names the gate that closed it: the global ride switch reports
+ * ride_booking_closed, the Special Feature button reports booking_disabled.
  */
 function requireRideOpen(req, res, next) {
-  if (rideBookingOpen()) return next();
-  return rideClosed(res);
+  if (!rideBookingEnabled()) return rideClosed(res);
+  if (bookingEnabled()) return next();
+  return bookingDisabled(res);
 }
 
 router.use((req, res, next) => {
   if (req.method !== 'POST' || req.path !== '/bookings') return next();
-  if (!rideBookingOpen()) return rideClosed(res);
-  if (bookingEnabled()) return next();
-  return res.status(409).json({
-    error: 'booking_disabled',
-    message: 'Book a Car is unavailable. The owner has switched the booking button to Special Feature.'
-  });
+  return requireRideOpen(req, res, next);
 });
 
-// Read-side twin of the POST guard below: while "Special Feature" is active, or
-// the owner has ride booking closed, the business and worker booking lists are
+// Read-side twin of the guard above: while "Special Feature" is active, or the
+// owner has ride booking closed, the business and worker booking lists are
 // refused too, so an old link, a saved request or a direct API call cannot read
 // the booking screens or the booking history.
 function requireBookingsOn(req, res, next) {
-  if (!rideBookingOpen()) return rideClosed(res);
-  if (bookingEnabled()) return next();
-  return res.status(409).json({
-    error: 'booking_disabled',
-    message: 'Book a Car is unavailable. The owner has switched the booking button to Special Feature.'
-  });
+  return requireRideOpen(req, res, next);
 }
 
 function fail(res, status, error, message) {
