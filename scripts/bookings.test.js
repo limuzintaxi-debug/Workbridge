@@ -1134,13 +1134,15 @@ try {
     const mine = await business.get('/api/bookings/mine');
     assert.equal(mine.status, 409, 'the business booking list is closed too');
 
-    const available = await drivers[0].get('/api/bookings/available');
+    // drivers[0] was suspended earlier in this suite, so the ride-gate checks
+    // use drivers[1], whose session is still valid.
+    const available = await drivers[1].get('/api/bookings/available');
     assert.equal(available.status, 409, 'drivers cannot browse bookings while closed');
 
-    const history = await drivers[0].get('/api/bookings/driver/mine');
+    const history = await drivers[1].get('/api/bookings/driver/mine');
     assert.equal(history.status, 409, 'the driver booking history is closed too');
 
-    const offer = await drivers[0].post(`/api/bookings/${historyBookingId}/offers`, {
+    const offer = await drivers[1].post(`/api/bookings/${historyBookingId}/offers`, {
       vehicle_name: 'Yukon',
       price: 300
     });
@@ -1172,7 +1174,7 @@ try {
     const byBusiness = await business.patch(`/api/owner/bookings/${historyBookingId}`, { pickup: 'Hijacked' });
     assert.equal(byBusiness.status, 403, byBusiness.text);
 
-    const byDriver = await drivers[0].patch(`/api/owner/bookings/${historyBookingId}`, { pickup: 'Hijacked' });
+    const byDriver = await drivers[1].patch(`/api/owner/bookings/${historyBookingId}`, { pickup: 'Hijacked' });
     assert.equal(byDriver.status, 403, byDriver.text);
 
     const bulkByAdmin = await globalAdmin.post('/api/owner/bookings/delete-bulk', {
@@ -1241,7 +1243,7 @@ try {
     const mine = await business.get('/api/bookings/mine');
     assert.equal(mine.status, 200, mine.text);
 
-    const available = await drivers[0].get('/api/bookings/available');
+    const available = await drivers[1].get('/api/bookings/available');
     assert.equal(available.status, 200, available.text);
   });
 
