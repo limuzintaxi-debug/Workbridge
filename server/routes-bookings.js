@@ -37,7 +37,7 @@ import { saveSettings } from './store.js';
 const router = Router();
 
 /**
- * Owner "Booking Button Settings". With Special Services selected the ride
+ * Owner "Booking Button Settings". With Special Feature selected the ride
  * booking system is switched off, so a POST here is refused even when the
  * request comes from an old saved link or is sent straight to the API. Stored
  * bookings are never deleted by this switch.

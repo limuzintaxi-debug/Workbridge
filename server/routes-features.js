@@ -54,7 +54,7 @@ function image(value, field) {
 function rideBookingSettings() {
   const raw = data().settings.rideBooking || {};
   // The owner's Booking Button Settings switch is authoritative: choosing
-  // Special Services turns the whole ride booking system off (no public
+  // Special Feature turns the whole ride booking system off (no public
   // bookings, no new distribution), while stored bookings and history stay
   // untouched and come back when the owner selects Book a Car again.
   return { enabled: raw.enabled !== false && bookingEnabled() };

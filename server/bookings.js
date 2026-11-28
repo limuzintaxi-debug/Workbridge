@@ -129,7 +129,7 @@ export function bookingEnabled() {
 
 function rideSettings() {
   const raw = (data().settings && data().settings.rideBooking) || {};
-  // Special Services switches the ride interface off, so no driver is offered
+  // Special Feature switches the ride interface off, so no driver is offered
   // a new booking while the owner has that mode selected. Stored history is
   // untouched — this only gates new distribution.
   return { enabled: raw.enabled !== false && bookingEnabled() };
