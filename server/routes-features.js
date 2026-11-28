@@ -351,6 +351,10 @@ router.post('/ride-bookings', (req, res) => {
       title: 'New booking request',
       body: `${booking.ref}: ${booking.pickup} → ${booking.destination} (${booking.vehicle_category}).`,
       link: '#/worker/bookings',
+      // Same shape the business pipeline uses, so the driver's bell can ring
+      // once for this booking and never again for a later event on it.
+      kind: 'booking',
+      booking_id: booking.id,
       read_at: null,
       created_at: nowIso()
     });

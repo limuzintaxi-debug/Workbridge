@@ -4,7 +4,7 @@ import { esc, setDefaultCurrency } from './ui.js?v=23';
 // must be imported here; without them boot threw ReferenceError and the page
 // rendered nothing but the skip link.
 import { initLang, t, langSwitcher, applyDirection, bindLangSwitcher } from './i18n.js?v=26';
-import { bellHtml, initNotifications } from './notify.js?v=27';
+import { bellHtml, initNotifications } from './notify.js?v=28';
 import { initChatPopup } from './chat-popup.js?v=1';
 import * as pub from './views/public.js?v=24';
 import * as worker from './views/worker.js?v=24';
