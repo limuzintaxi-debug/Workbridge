@@ -113,9 +113,26 @@ export function ensureWorkerProfile(user) {
   return created;
 }
 
+/**
+ * The owner's "Booking Button Settings" panel only ever selects one of two
+ * modes. Anything unexpected falls back to Book a Car, so a bad stored value
+ * can never hide the booking system by accident.
+ */
+export function bookingMode() {
+  const raw = (data().settings && data().settings.bookingButton) || {};
+  return raw.mode === 'special_services' ? 'special_services' : 'book_car';
+}
+
+export function bookingEnabled() {
+  return bookingMode() === 'book_car';
+}
+
 function rideSettings() {
   const raw = (data().settings && data().settings.rideBooking) || {};
-  return { enabled: raw.enabled !== false };
+  // Special Services switches the ride interface off, so no driver is offered
+  // a new booking while the owner has that mode selected. Stored history is
+  // untouched — this only gates new distribution.
+  return { enabled: raw.enabled !== false && bookingEnabled() };
 }
 
 /**

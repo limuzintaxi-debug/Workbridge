@@ -193,7 +193,12 @@ router.get('/meta', (req, res) => {
     currency: settings.currency,
     default_currency: settings.currency.default,
     languages: settings.languages,
-    registration: settings.registration
+    registration: settings.registration,
+    // Owner-controlled label/behaviour switch for the ride booking system.
+    booking_mode:
+      settings.bookingButton && settings.bookingButton.mode === 'special_services'
+        ? 'special_services'
+        : 'book_car'
   });
 });
 
