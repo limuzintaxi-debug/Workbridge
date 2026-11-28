@@ -7,7 +7,7 @@ import { initLang, t, langSwitcher, applyDirection, bindLangSwitcher } from './i
 import { bellHtml, initNotifications } from './notify.js?v=27';
 import { initChatPopup } from './chat-popup.js?v=1';
 import * as pub from './views/public.js?v=24';
-import * as worker from './views/worker.js?v=23';
+import * as worker from './views/worker.js?v=24';
 import * as business from './views/business.js?v=23';
 import * as admin from './views/admin.js?v=23';
 import * as docs from './views/docs.js?v=23';
@@ -105,9 +105,10 @@ const HIDDEN_WHEN_SPECIAL = new Set([
   '#/business/bookings'
 ]);
 
-// Removed only while the owner has ride booking closed. The pages themselves
-// still answer and explain that booking is closed, so an old link is harmless.
-const HIDDEN_WHEN_RIDE_CLOSED = new Set(['#/book-car', '#/worker/ride-bookings']);
+// Removed only while the owner has ride booking closed. Both worker ride
+// booking links go with it, and the pages themselves redirect to the dashboard,
+// so an old link, a bookmark or the back button shows no ride booking at all.
+const HIDDEN_WHEN_RIDE_CLOSED = new Set(['#/book-car', '#/worker/bookings', '#/worker/ride-bookings']);
 
 function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
@@ -232,6 +233,9 @@ async function route(path, parts, query) {
   if (path === '/worker/ride-bookings')
     return (
       guard('worker', ctx) ||
+      // The owner's ride booking switch closes this page on its own: a stale
+      // link lands on the dashboard instead of a ride booking screen.
+      (!rideBookingOpen() ? { redirect: '#/worker' } : null) ||
       (bookingsOn() ? ride.workerRideView(ctx) : bookings.specialServicesView(ctx))
     );
   // Booking system, one view per panel. Declared before the generic panel
@@ -250,6 +254,9 @@ async function route(path, parts, query) {
   if (path === '/worker/bookings')
     return (
       guard('worker', ctx) ||
+      // Same ride booking switch: the driver booking page and its Booking
+      // History are not reachable while ride booking is closed.
+      (!rideBookingOpen() ? { redirect: '#/worker' } : null) ||
       (bookingsOn() ? bookings.driverBookingsView(ctx) : bookings.specialServicesView(ctx))
     );
   if (path === '/admin/drivers') return guard('admin', ctx) || bookings.adminDriversView(ctx);

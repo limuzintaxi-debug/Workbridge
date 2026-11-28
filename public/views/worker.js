@@ -306,6 +306,10 @@ async function invoices(ctx) {
 async function profile(ctx) {
   const profile = ctx.user.profile || {};
   const categories = (ctx.meta && ctx.meta.categories) || [];
+  // Ride booking is a platform switch the owner can close. While it is closed
+  // the Worker panel must show no ride booking wording or booking status at all.
+  const rideOpen =
+    Boolean(ctx.meta) && ctx.meta.booking_mode !== 'special_services' && ctx.meta.ride_booking_open !== false;
   const body = `<div class="card">
     <form id="profile-form">
       <div class="form-row two">
@@ -322,14 +326,22 @@ async function profile(ctx) {
       </div>
       <div class="field"><label for="skills">Skills (comma separated)</label><input id="skills" name="skills" value="${esc((profile.skills || []).join(', '))}" maxlength="400" /></div>
       <div class="field"><label for="bio">Short introduction</label><textarea id="bio" name="bio" maxlength="1000">${esc(profile.bio || '')}</textarea></div>
-      <div class="field"><label><input type="checkbox" id="available" name="available" ${profile.available !== false ? 'checked' : ''} style="width:auto;min-height:0;margin-right:8px" />Enable for Work — available for new jobs and ride bookings</label>
-        <div class="hint">Switch this off to stop receiving new work and ride requests.</div></div>
+      <div class="field"><label><input type="checkbox" id="available" name="available" ${profile.available !== false ? 'checked' : ''} style="width:auto;min-height:0;margin-right:8px" />${
+        rideOpen ? 'Enable for Work — available for new jobs and ride bookings' : 'Enable for Work — available for new jobs'
+      }</label>
+        <div class="hint">${
+          rideOpen ? 'Switch this off to stop receiving new work and ride requests.' : 'Switch this off to stop receiving new work requests.'
+        }</div></div>
       <div class="card" style="background:#f6f8fb;box-shadow:none">
         <div><strong>Enable for Work:</strong> ${profile.available !== false ? 'On' : 'Off'}</div>
-        <div><strong>Booking approval:</strong> ${profile.booking_approved ? 'Approved by admin' : 'Not approved yet'}</div>
+        ${
+          rideOpen
+            ? `<div><strong>Booking approval:</strong> ${profile.booking_approved ? 'Approved by admin' : 'Not approved yet'}</div>
         <div><strong>Approved vehicle categories:</strong> ${
           (profile.vehicle_categories || []).length ? esc(profile.vehicle_categories.join(', ')) : 'None assigned yet'
-        }</div>
+        }</div>`
+            : ''
+        }
       </div>
       <button class="btn btn-primary" type="submit">Save profile</button>
     </form>
