@@ -118,8 +118,8 @@ small { color: var(--muted); }
 .hero { text-align: center; padding: 26px 14px 8px; background: #fff; }
 .hero-art { max-width: 420px; margin: 0 auto 6px; }
 .hero-art svg { width: 100%; height: auto; display: block; }
-.hero-logo { width: 210px; height: auto; margin: 0 auto 6px; display: block; }
-.auth-logo { display: block; width: 180px; height: auto; margin: 0 auto 12px; }
+.hero-logo { width: 150px; height: auto; margin: 0 auto 6px; display: block; }
+.auth-logo { display: block; width: 120px; height: auto; margin: 0 auto 12px; }
 .footer-logo { display: inline-block; height: 28px; width: auto; vertical-align: middle; margin-right: 8px; }
 .hero-title { font-size: 2.1rem; letter-spacing: 0.16em; margin: 0 0 6px; font-weight: 800; }
 .tagline { color: var(--navy); font-weight: 700; font-size: 0.95rem; margin: 0 auto 6px; max-width: 640px; }
@@ -244,7 +244,7 @@ td .btn-sm { white-space: nowrap; }
   box-shadow: var(--shadow); max-width: 780px; margin: 0 auto;
 }
 .doc-head { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; border-bottom: 3px solid var(--navy); padding-bottom: 12px; margin-bottom: 14px; }
-.doc-head img { height: 42px; width: auto; }
+.doc-head img { height: 56px; width: auto; }
 .doc-title { font-size: 1.1rem; letter-spacing: 0.12em; font-weight: 800; color: var(--navy); text-transform: uppercase; }
 .doc-ref { font-size: 0.8rem; color: var(--muted); }
 .doc-parties { display: grid; gap: 14px; }
