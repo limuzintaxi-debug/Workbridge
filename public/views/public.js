@@ -19,7 +19,7 @@ export async function homeView(ctx) {
 
   const html = `
   <section class="hero">
-    <img class="hero-logo" src="/assets/logo.png?v=2" alt="WORKBRIDGE logo" width="210" height="140" />
+    <img class="hero-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE logo" width="150" height="150" />
     <h1 class="hero-title">WORKBRIDGE</h1>
     <p class="tagline">Booking • Agreement • Institutional &amp; Social Support • Invoice Maker</p>
     <p class="hero-sub">Connecting Workers, Businesses &amp; Support Organizations</p>
@@ -218,7 +218,7 @@ export async function adminSigninView(ctx) {
 
   const html = `<div class="container" style="max-width:640px">
     <div class="card">
-      <img class="auth-logo" src="/assets/logo.png?v=2" alt="WORKBRIDGE logo" width="180" height="120" />
+      <img class="auth-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE logo" width="120" height="120" />
       <h1>Administrator sign in</h1>
       <p class="muted">Owner Admin and Primary Admin accounts only.</p>
       ${adminNotice(status)}
@@ -292,7 +292,7 @@ export async function ownerSigninView(ctx) {
   if (ctx.user) return { redirect: PANEL_HOME[ctx.user.role] || '#/' };
   const html = `<div class="container" style="max-width:560px">
     <div class="card">
-      <img class="auth-logo" src="/assets/logo.png?v=2" alt="WORKBRIDGE logo" width="180" height="120" />
+      <img class="auth-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE logo" width="120" height="120" />
       <h1>Owner sign in</h1>
       <p class="muted">Private owner access. This page is not linked from the public website and shows no owner details.</p>
       <form id="owner-signin" novalidate>
@@ -490,7 +490,7 @@ export async function authView(ctx) {
 
   const html = `<div class="container" style="max-width:640px">
     <div class="card">
-      <img class="auth-logo" src="/assets/logo.png?v=2" alt="WORKBRIDGE logo" width="180" height="120" />
+      <img class="auth-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE logo" width="120" height="120" />
       <h1>${esc(title)}</h1>
       ${
         role === 'admin'
