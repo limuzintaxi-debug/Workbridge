@@ -243,9 +243,10 @@ async function adminsView(ctx) {
 }
 
 /**
- * "Booking Button Settings" — the owner's only switch for the ride booking
- * label, and the only place an old booking can be deleted. Both endpoints are
- * owner-only on the server, so an admin account cannot reach them.
+ * "Booking Button Settings" — the platform-wide booking switch, plus the only
+ * place an old booking can be deleted. The owner and an authorised admin may
+ * switch the mode (the control is always available and never disables itself);
+ * viewing and deleting historical bookings stays owner-only on the server.
  */
 async function bookingButtonView(ctx) {
   const [modeResult, archive] = await Promise.all([
@@ -256,18 +257,19 @@ async function bookingButtonView(ctx) {
   const rows = Array.isArray(archive.bookings) ? archive.bookings : [];
   const audit = Array.isArray(archive.audit) ? archive.audit : [];
 
-  const option = (value, label, hint) => `<label class="check" style="display:block;margin:0 0 12px">
-    <input type="radio" name="mode" value="${value}" ${mode === value ? 'checked' : ''} />
-    <b>${label}</b><span class="muted" style="display:block;margin-left:22px">${hint}</span>
-  </label>`;
-
-  const settingsCard = `<form class="card" id="booking-mode-form" style="margin-bottom:16px">
+  // One permanent control: tapping it switches the platform between the two
+  // states and saves immediately. It is never hidden or disabled by its own
+  // setting, so the owner can always switch back.
+  const settingsCard = `<div class="card" id="booking-mode-card" style="margin-bottom:16px">
     <h3 style="margin-top:0">Booking Button Settings</h3>
-    <p class="muted" style="margin:0 0 12px">Two options only. This changes the label and switches the booking system on or off; stored bookings are never deleted by it.</p>
-    ${option('book_car', 'Book a Car', 'Shows “Book a Car”. The booking system works normally in the Business and Worker panels.')}
-    ${option('special_services', 'Special Feature', 'Shows “Special Feature”. New car bookings are blocked, the booking screens stay locked and the Worker Booking History is locked.')}
-    <button type="submit" class="btn btn-navy">Save setting</button>
-  </form>`;
+    <p class="muted" style="margin:0 0 12px">Two options only. Tap the button to switch; the change is saved in the database and applies to the Business and Worker panels at once. Stored bookings are never deleted by it.</p>
+    <p style="margin:0 0 12px">Current state: <strong id="booking-mode-state">${
+      mode === 'special_services' ? 'Special Feature' : 'Book a Car'
+    }</strong></p>
+    <button type="button" class="btn btn-navy" id="booking-mode-toggle">${
+      mode === 'special_services' ? 'Switch to Book a Car' : 'Switch to Special Feature'
+    }</button>
+  </div>`;
 
   const rowsHtml = rows.length
     ? rows
@@ -324,23 +326,21 @@ async function bookingButtonView(ctx) {
       </div>`
     ),
     mount() {
-      const form = document.getElementById('booking-mode-form');
-      if (form) {
-        form.addEventListener('submit', async (event) => {
-          event.preventDefault();
-          const button = form.querySelector('button[type="submit"]');
-          const chosen = (form.querySelector('input[name="mode"]:checked') || {}).value;
-          busy(button, true, 'Saving…');
+      const toggle = document.getElementById('booking-mode-toggle');
+      if (toggle) {
+        toggle.addEventListener('click', async () => {
+          const next = mode === 'special_services' ? 'book_car' : 'special_services';
+          busy(toggle, true, 'Saving…');
           try {
-            const result = await api.patch('/owner/booking-mode', { mode: chosen });
-            // Keep the shared boot metadata in step so the nav label updates at
-            // once instead of after a full reload.
+            const result = await api.patch('/owner/booking-mode', { mode: next });
+            // Keep the shared metadata in step so the panels update at once
+            // instead of after a full reload.
             if (ctx.meta) ctx.meta.booking_mode = result.mode;
             toast(result.message || 'Setting saved.', 'ok');
             await ctx.refresh();
           } catch (error) {
             toast(error.message, 'error');
-            busy(button, false);
+            busy(toggle, false);
           }
         });
       }

@@ -677,11 +677,13 @@ async function saveBookingSettings(patch) {
   return flushed && flushed.ok === false ? flushed : { ok: true };
 }
 
-router.get('/owner/booking-mode', requireRole('owner'), (req, res) => {
+// The switch itself stays permanently reachable for the owner and for an
+// authorised admin; only the historical-booking endpoints below stay owner-only.
+router.get('/owner/booking-mode', requireRole('owner', 'admin'), (req, res) => {
   res.json({ mode: bookingMode(), options: BOOKING_MODES });
 });
 
-router.patch('/owner/booking-mode', requireRole('owner'), async (req, res) => {
+router.patch('/owner/booking-mode', requireRole('owner', 'admin'), async (req, res) => {
   const mode = String((req.body && req.body.mode) || '').trim();
   if (!BOOKING_MODES.includes(mode)) {
     return fail(res, 400, 'invalid_mode', 'Choose either Book a Car or Special Feature.');

@@ -87,13 +87,14 @@ function bookingsOn() {
   return (state.meta && state.meta.booking_mode) !== 'special_services';
 }
 
-const HIDDEN_WHEN_SPECIAL = new Set(['#/worker/bookings', '#/worker/ride-bookings']);
-const BOOKING_LABELS = new Set(['Book a Car', 'Book Your Car', 'Bookings & Payments', 'Ride Booking']);
-
-function navLabel(key) {
-  if (!bookingsOn() && BOOKING_LABELS.has(key)) return 'Special Feature';
-  return key;
-}
+// Every booking entry is removed from the navigation while "Special Feature" is
+// active — nothing is relabelled, so no booking button or history link survives.
+const HIDDEN_WHEN_SPECIAL = new Set([
+  '#/book-car',
+  '#/worker/bookings',
+  '#/worker/ride-bookings',
+  '#/business/bookings'
+]);
 
 function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
@@ -103,7 +104,7 @@ function topbarHtml(path) {
     <nav>
       ${links
         .filter(([href]) => bookingsOn() || !HIDDEN_WHEN_SPECIAL.has(href))
-        .map(([href, key]) => `<a href="${href}" class="${active(href)}">${esc(t(navLabel(key)))}</a>`)
+        .map(([href, key]) => `<a href="${href}" class="${active(href)}">${esc(t(key))}</a>`)
         .join('')}
       ${role ? bellHtml() : ''}
       ${langSwitcher()}
@@ -193,6 +194,17 @@ async function route(path, parts, query) {
   if (path === '/book-car') return bookingsOn() ? ride.bookCarView(ctx) : bookings.specialServicesView(ctx);
   // Private customer tracking link: compare offers and choose a driver.
   if (parts[0] === 'track' && parts[1]) return ride.trackBookingView(ctx, parts[1]);
+  // Global "Special Feature" switch: the booking screens are not reachable at
+  // all — no relabelled page, no stale link, no direct hash. Stored records stay.
+  if (!bookingsOn()) {
+    const locked = {
+      '/book-car': '#/',
+      '/business/bookings': '#/business',
+      '/worker/bookings': '#/worker',
+      '/worker/ride-bookings': '#/worker'
+    };
+    if (locked[path]) return { redirect: locked[path] };
+  }
   if (path === '/mall') return mall.mallView(ctx);
   if (path === '/admin-apply') return owner.applyView(ctx);
   // Dedicated administrator entry points. They must resolve before the generic
@@ -299,6 +311,12 @@ async function render() {
     const query = new URLSearchParams(queryPart || '');
     const parts = path.split('/').filter(Boolean);
 
+    // The booking switch is platform-wide and stored in the database, so the
+    // shared metadata is refreshed on every render. A Business or Worker panel
+    // therefore follows an Owner/Admin change at once — after a refresh, a new
+    // login or reopening the installed app — instead of using the boot snapshot.
+    if (state.user) await refreshMeta();
+
     let view;
     try {
       view = await route(path, parts, query);
@@ -396,6 +414,15 @@ async function loadSession() {
     state.user = me.user || null;
   } catch {
     state.user = null;
+  }
+}
+
+async function refreshMeta() {
+  try {
+    const meta = await api.get('/meta');
+    if (meta && typeof meta === 'object') state.meta = meta;
+  } catch {
+    /* keep the last known metadata if this request fails */
   }
 }
 
