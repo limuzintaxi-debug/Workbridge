@@ -1,12 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024" width="1536" height="1024" role="img" aria-label="WORKBRIDGE logo: letter W containing two joined hands">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="WORKBRIDGE logo: navy W with an orange handshake inside a black circle">
   <title>WORKBRIDGE</title>
-  <!--
-    The approved WORKBRIDGE artwork is supplied as a raster image.
-    It lives in this folder as logo.png and is used directly by the app
-    (header, footer, sign-in and registration, dashboards, admin panel,
-    documents, favicon and PWA manifest) so that the displayed mark is
-    always the exact supplied pixels. This SVG only references that file;
-    it never redraws, traces or re-colours the mark.
-  -->
-  <image href="logo.png" x="0" y="0" width="1536" height="1024" preserveAspectRatio="xMidYMid meet" />
+  <circle cx="256" cy="256" r="252" fill="#0a0a0a" />
+  <circle cx="256" cy="256" r="240" fill="#ffffff" />
+  <image href="mark.png" x="60" y="88" width="392" height="261.3" preserveAspectRatio="xMidYMid meet" />
+  <text x="256" y="432" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" letter-spacing="1.2" fill="#001A4D">WORKBRIDGE</text>
 </svg>

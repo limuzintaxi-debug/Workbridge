@@ -1,12 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="WORKBRIDGE app icon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="WORKBRIDGE logo: navy W with an orange handshake inside a black circle">
   <title>WORKBRIDGE</title>
-  <!--
-    Square app-icon presentation of the approved WORKBRIDGE artwork.
-    The mark itself is the exact supplied image (logo.png), centred on the
-    brand's white background. Nothing is redrawn or recoloured.
-    Square 32/180/192/512 raster icons are produced from the same file by
-    scripts/build-icons.js.
-  -->
-  <rect width="512" height="512" fill="#ffffff" />
-  <image href="logo.png" x="26" y="128" width="460" height="256" preserveAspectRatio="xMidYMid meet" />
+  <circle cx="256" cy="256" r="252" fill="#0a0a0a" />
+  <circle cx="256" cy="256" r="240" fill="#ffffff" />
+  <image href="mark.png" x="60" y="88" width="392" height="261.3" preserveAspectRatio="xMidYMid meet" />
+  <text x="256" y="432" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" letter-spacing="1.2" fill="#001A4D">WORKBRIDGE</text>
 </svg>
