@@ -150,6 +150,7 @@ try {
   let bookingRef = null;
   let selectedOffer = null;
   let selectedDriverIndex = -1;
+  let historyBookingId = null;
   const driverIds = [];
 
   await step('the first account is the private platform owner', async () => {
@@ -1095,6 +1096,153 @@ try {
 
     const again = await owner.call('DELETE', `/api/owner/bookings/${bookingId}`);
     assert.equal(again.status, 404, 'deleting the same booking twice is refused');
+  });
+
+  await step('a booking is stored for the global switch and archive checks', async () => {
+    const created = await business.post('/api/bookings', {
+      pickup: 'Archive pickup',
+      destination: 'Archive drop-off',
+      date: '2026-12-20',
+      time: '08:15',
+      vehicle_category: 'Small Car',
+      requirements: 'Kept for the owner archive test',
+      details: ''
+    });
+    assert.equal(created.status, 201, created.text);
+    historyBookingId = created.json.booking.id;
+    assert.ok(historyBookingId, 'the booking has an id');
+  });
+
+  await step('an authorised admin closing ride booking blocks every booking API', async () => {
+    const closed = await globalAdmin.patch('/api/ride-booking/settings', { enabled: false });
+    assert.equal(closed.status, 200, closed.text);
+    assert.equal(closed.json.enabled, false);
+
+    const meta = await anon.get('/api/meta');
+    assert.equal(meta.json.ride_booking_open, false, 'the panels read the closed state');
+
+    const create = await business.post('/api/bookings', {
+      pickup: 'Blocked pickup',
+      destination: 'Blocked drop-off',
+      date: '2026-12-21',
+      time: '10:00',
+      vehicle_category: 'Small Car'
+    });
+    assert.equal(create.status, 409, create.text);
+    assert.equal(create.json.error, 'ride_booking_closed');
+
+    const mine = await business.get('/api/bookings/mine');
+    assert.equal(mine.status, 409, 'the business booking list is closed too');
+
+    const available = await drivers[0].get('/api/bookings/available');
+    assert.equal(available.status, 409, 'drivers cannot browse bookings while closed');
+
+    const history = await drivers[0].get('/api/bookings/driver/mine');
+    assert.equal(history.status, 409, 'the driver booking history is closed too');
+
+    const offer = await drivers[0].post(`/api/bookings/${historyBookingId}/offers`, {
+      vehicle_name: 'Yukon',
+      price: 300
+    });
+    assert.equal(offer.status, 409, offer.text);
+
+    const cancel = await business.post(`/api/bookings/${historyBookingId}/cancel`, {});
+    assert.equal(cancel.status, 409, 'status changes are blocked while closed');
+  });
+
+  await step('the closed switch is stored on the server, not in the browser', async () => {
+    const settings = await owner.get('/api/ride-booking/settings');
+    assert.equal(settings.status, 200, settings.text);
+    assert.equal(settings.json.enabled, false, 'the setting is persisted');
+
+    const stillBlocked = await business.post('/api/bookings', {
+      pickup: 'Still blocked',
+      destination: 'Still blocked',
+      date: '2026-12-22',
+      time: '11:00',
+      vehicle_category: 'Go'
+    });
+    assert.equal(stillBlocked.status, 409, stillBlocked.text);
+  });
+
+  await step('admins, businesses and drivers cannot edit or bulk-delete old bookings', async () => {
+    const byAdmin = await globalAdmin.patch(`/api/owner/bookings/${historyBookingId}`, { pickup: 'Hijacked' });
+    assert.equal(byAdmin.status, 403, byAdmin.text);
+
+    const byBusiness = await business.patch(`/api/owner/bookings/${historyBookingId}`, { pickup: 'Hijacked' });
+    assert.equal(byBusiness.status, 403, byBusiness.text);
+
+    const byDriver = await drivers[0].patch(`/api/owner/bookings/${historyBookingId}`, { pickup: 'Hijacked' });
+    assert.equal(byDriver.status, 403, byDriver.text);
+
+    const bulkByAdmin = await globalAdmin.post('/api/owner/bookings/delete-bulk', {
+      ids: [historyBookingId]
+    });
+    assert.equal(bulkByAdmin.status, 403, bulkByAdmin.text);
+
+    const bulkByBusiness = await business.post('/api/owner/bookings/delete-bulk', {
+      ids: [historyBookingId]
+    });
+    assert.equal(bulkByBusiness.status, 403, bulkByBusiness.text);
+  });
+
+  await step('the owner edits a historical booking while ride booking is closed', async () => {
+    const edited = await owner.patch(`/api/owner/bookings/${historyBookingId}`, {
+      pickup: 'Edited pickup point',
+      destination: 'Edited drop-off point',
+      agreed_price: 321,
+      status: 'confirmed'
+    });
+    assert.equal(edited.status, 200, edited.text);
+    assert.equal(edited.json.booking.pickup, 'Edited pickup point');
+    assert.equal(edited.json.booking.agreed_price, 321);
+
+    const read = await owner.get(`/api/owner/bookings/${historyBookingId}`);
+    assert.equal(read.status, 200, read.text);
+    assert.equal(read.json.booking.pickup, 'Edited pickup point', 'the edit is stored on the server');
+    assert.equal(read.json.booking.status, 'confirmed');
+
+    const invalid = await owner.patch(`/api/owner/bookings/${historyBookingId}`, { status: 'nonsense' });
+    assert.equal(invalid.status, 400, 'an unknown status is refused');
+  });
+
+  await step('the owner bulk-deletes historical bookings and they stay deleted', async () => {
+    const bulk = await owner.post('/api/owner/bookings/delete-bulk', { ids: [historyBookingId] });
+    assert.equal(bulk.status, 200, bulk.text);
+    assert.deepEqual(bulk.json.deleted, [historyBookingId]);
+
+    const after = await owner.get('/api/owner/bookings/archive');
+    assert.ok(!after.json.bookings.some((row) => row.id === historyBookingId), 'the booking is gone');
+    const read = await owner.get(`/api/owner/bookings/${historyBookingId}`);
+    assert.equal(read.status, 404, 'a deleted booking does not come back');
+    assert.ok(
+      after.json.audit.some((row) => row.action === 'booking_deleted' && row.booking_id === historyBookingId),
+      'the bulk deletion is audited'
+    );
+  });
+
+  await step('opening ride booking again restores every booking API', async () => {
+    const opened = await owner.patch('/api/ride-booking/settings', { enabled: true });
+    assert.equal(opened.status, 200, opened.text);
+    assert.equal(opened.json.enabled, true);
+
+    const meta = await anon.get('/api/meta');
+    assert.equal(meta.json.ride_booking_open, true);
+
+    const created = await business.post('/api/bookings', {
+      pickup: 'Reopened pickup',
+      destination: 'Reopened drop-off',
+      date: '2026-12-23',
+      time: '14:00',
+      vehicle_category: 'Business'
+    });
+    assert.equal(created.status, 201, created.text);
+
+    const mine = await business.get('/api/bookings/mine');
+    assert.equal(mine.status, 200, mine.text);
+
+    const available = await drivers[0].get('/api/bookings/available');
+    assert.equal(available.status, 200, available.text);
   });
 
   console.log(`\n${passed} passed\n`);

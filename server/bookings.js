@@ -141,6 +141,17 @@ function rideSettings() {
  * requested vehicle category, and located in the booking's area. The global
  * switch stops new distribution immediately.
  */
+/**
+ * The global ride booking switch (Owner, or an Admin the Owner authorised).
+ * Ride booking is open only while the owner's switch is on AND the booking
+ * button still reads Book a Car — "Special Feature" closes it too. This is a
+ * read-only helper: closing the platform never deletes a stored booking.
+ */
+export function rideBookingOpen() {
+  const ride = (data().settings && data().settings.rideBooking) || {};
+  return ride.enabled !== false && bookingEnabled();
+}
+
 export function eligibleDriver(user, booking) {
   if (!user || user.role !== 'worker' || user.status !== 'active') return false;
   if (!rideSettings().enabled) return false;

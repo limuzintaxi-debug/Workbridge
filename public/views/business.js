@@ -8,6 +8,9 @@ import { panelShell, jobCard, options, statCards, invoiceList } from './common.j
 // entry disappears from this panel — no relabelled button is left behind.
 function bookCarCta(ctx) {
   if (ctx && ctx.meta && ctx.meta.booking_mode === 'special_services') return '';
+  // The owner's global ride booking switch removes the booking entry from this
+  // panel entirely — no relabelled button, no history link is left behind.
+  if (ctx && ctx.meta && ctx.meta.ride_booking_open === false) return '';
   return '<a class="btn btn-navy btn-sm" href="#/business/bookings">Book a Car</a>';
 }
 

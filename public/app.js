@@ -8,14 +8,14 @@ import { bellHtml, initNotifications } from './notify.js?v=27';
 import { initChatPopup } from './chat-popup.js?v=1';
 import * as pub from './views/public.js?v=24';
 import * as worker from './views/worker.js?v=24';
-import * as business from './views/business.js?v=23';
+import * as business from './views/business.js?v=24';
 import * as admin from './views/admin.js?v=23';
 import * as docs from './views/docs.js?v=23';
 import * as account from './views/account.js?v=23';
 import * as ride from './views/ride.js?v=23';
 import * as mall from './views/mall.js?v=23';
-import * as owner from './views/owner.js?v=24';
-import * as bookings from './views/bookings.js?v=26';
+import * as owner from './views/owner.js?v=25';
+import * as bookings from './views/bookings.js?v=27';
 import * as chat from './views/chat.js?v=26';
 import { openAgreementView } from './views/agreement-open.js?v=23';
 
@@ -105,10 +105,16 @@ const HIDDEN_WHEN_SPECIAL = new Set([
   '#/business/bookings'
 ]);
 
-// Removed only while the owner has ride booking closed. Both worker ride
-// booking links go with it, and the pages themselves redirect to the dashboard,
-// so an old link, a bookmark or the back button shows no ride booking at all.
-const HIDDEN_WHEN_RIDE_CLOSED = new Set(['#/book-car', '#/worker/bookings', '#/worker/ride-bookings']);
+// Removed while the owner (or an authorised admin) has ride booking closed. The
+// worker booking links and history go with the business Book a Car entry, and
+// the pages themselves redirect to their dashboard, so an old link, a bookmark
+// or the back button shows no booking screen anywhere in those two panels.
+const HIDDEN_WHEN_RIDE_CLOSED = new Set([
+  '#/book-car',
+  '#/worker/bookings',
+  '#/worker/ride-bookings',
+  '#/business/bookings'
+]);
 
 function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
@@ -249,6 +255,9 @@ async function route(path, parts, query) {
   if (path === '/business/bookings')
     return (
       guard('business', ctx) ||
+      // The global ride booking switch closes the business booking screens too:
+      // a saved link, a bookmark or the back button lands on the dashboard.
+      (!rideBookingOpen() ? { redirect: '#/business' } : null) ||
       (bookingsOn() ? bookings.businessBookingsView(ctx) : bookings.specialServicesView(ctx))
     );
   if (path === '/worker/bookings')

@@ -294,13 +294,28 @@ async function bookingButtonView(ctx) {
     }</button>
   </div>`;
 
+  const statusOptions = [
+    ['created', 'Created'],
+    ['offers', 'Offers received'],
+    ['selected', 'Driver selected'],
+    ['confirmed', 'Confirmed'],
+    ['pickup', 'Pickup'],
+    ['dropoff', 'Drop-off'],
+    ['complete_order', 'Order completed'],
+    ['paid', 'Payment received'],
+    ['completed', 'Completed'],
+    ['cancelled', 'Cancelled']
+  ]
+    .map(([value, label]) => `<option value="${value}">${label}</option>`)
+    .join('');
+
   const rowsHtml = rows.length
     ? rows
         .map(
           (booking) => `<div class="card" style="margin-bottom:8px">
             <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
               <div>
-                <strong>${esc(booking.reference)}</strong>
+                <input type="checkbox" data-pick="${esc(booking.id)}" aria-label="Select booking" style="margin-right:6px" /><strong>${esc(booking.reference)}</strong>
                 <p class="muted" style="margin:2px 0 0">${esc(booking.date || '—')} · ${esc(booking.status || '—')}${
                   booking.business ? ` · ${esc(booking.business)}` : ''
                 }${booking.driver ? ` · ${esc(booking.driver)}` : ''}${
@@ -309,11 +324,31 @@ async function bookingButtonView(ctx) {
               </div>
               <div style="text-align:right">
                 ${booking.price != null ? `<div><b>${esc(String(booking.price))}</b> ${esc(booking.currency || '')}</div>` : ''}
+                <button type="button" class="btn btn-ghost btn-sm" data-edit="${esc(booking.id)}">Edit</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-delete="${esc(booking.id)}" data-ref="${esc(
                   booking.reference
                 )}">Delete</button>
               </div>
             </div>
+            <form data-edit-form="${esc(booking.id)}" style="display:none;margin-top:10px">
+              <div class="form-row two">
+                <div class="field"><label>Pickup</label><input name="pickup" maxlength="200" /></div>
+                <div class="field"><label>Destination</label><input name="destination" maxlength="200" /></div>
+              </div>
+              <div class="form-row two">
+                <div class="field"><label>Date</label><input name="date" type="date" /></div>
+                <div class="field"><label>Time</label><input name="time" type="time" /></div>
+              </div>
+              <div class="form-row two">
+                <div class="field"><label>Status</label><select name="status">${statusOptions}</select></div>
+                <div class="field"><label>Agreed price</label><input name="agreed_price" type="number" min="0" step="0.01" /></div>
+              </div>
+              <div class="form-row two">
+                <div class="field"><label>Vehicle</label><input name="vehicle_name" maxlength="120" /></div>
+                <div class="field"><label>Driver</label><input name="driver_name" maxlength="160" /></div>
+              </div>
+              <button class="btn btn-navy btn-sm" type="submit">Save changes</button>
+            </form>
           </div>`
         )
         .join('')
@@ -341,7 +376,8 @@ async function bookingButtonView(ctx) {
       ${rideCard}
       <div class="card">
         <h3 style="margin-top:0">Old bookings (${rows.length})</h3>
-        <p class="muted" style="margin:0 0 10px">Only the owner can delete a historical booking, and every deletion asks for confirmation first.</p>
+        <p class="muted" style="margin:0 0 10px">Only the owner can edit or delete a historical booking, and every change asks for confirmation first. This works whether ride booking is open or closed.</p>
+        <div class="btn-row" style="margin-bottom:10px"><button type="button" class="btn btn-danger btn-sm" id="bulk-delete">Delete selected</button></div>
         ${rowsHtml}
       </div>
       <div class="card" style="margin-top:16px">
@@ -398,6 +434,79 @@ async function bookingButtonView(ctx) {
           } catch (error) {
             toast(error.message, 'error');
             busy(button, false);
+          }
+        });
+      }
+
+      const readForm = (form) => {
+        const values = {};
+        for (const input of form.querySelectorAll('input,select')) {
+          if (!input.name) continue;
+          values[input.name] = input.value;
+        }
+        return values;
+      };
+
+      for (const button of document.querySelectorAll('[data-edit]')) {
+        button.addEventListener('click', async () => {
+          const form = document.querySelector(`[data-edit-form="${button.dataset.edit}"]`);
+          if (!form) return;
+          if (form.style.display !== 'none') {
+            form.style.display = 'none';
+            return;
+          }
+          busy(button, true, 'Loading…');
+          try {
+            const { booking } = await api.get(`/owner/bookings/${button.dataset.edit}`);
+            for (const input of form.querySelectorAll('input,select')) {
+              if (!input.name) continue;
+              const value = booking[input.name];
+              input.value = value === undefined || value === null ? '' : String(value);
+            }
+            form.style.display = 'block';
+          } catch (error) {
+            toast(error.message, 'error');
+          } finally {
+            busy(button, false);
+          }
+        });
+      }
+
+      for (const form of document.querySelectorAll('[data-edit-form]')) {
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const button = form.querySelector('button[type="submit"]');
+          busy(button, true, 'Saving…');
+          try {
+            await api.patch(`/owner/bookings/${form.dataset.editForm}`, readForm(form));
+            toast('Booking updated.', 'ok');
+            await ctx.refresh();
+          } catch (error) {
+            toast(error.message, 'error');
+            busy(button, false);
+          }
+        });
+      }
+
+      const bulk = document.getElementById('bulk-delete');
+      if (bulk) {
+        bulk.addEventListener('click', async () => {
+          const ids = [...document.querySelectorAll('[data-pick]')]
+            .filter((box) => box.checked)
+            .map((box) => box.dataset.pick);
+          if (!ids.length) {
+            toast('Select at least one booking.', 'error');
+            return;
+          }
+          if (!window.confirm(`Permanently delete ${ids.length} booking${ids.length === 1 ? '' : 's'}? This cannot be undone.`)) return;
+          busy(bulk, true, 'Deleting…');
+          try {
+            await api.post('/owner/bookings/delete-bulk', { ids });
+            toast('Bookings deleted.', 'ok');
+            await ctx.refresh();
+          } catch (error) {
+            toast(error.message, 'error');
+            busy(bulk, false);
           }
         });
       }
