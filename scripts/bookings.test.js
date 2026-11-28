@@ -979,16 +979,23 @@ try {
     assert.ok(!driverCard.includes('progress('), 'the driver card does not repeat the stage list');
   });
 
-  await step('only the owner controls the booking button mode', async () => {
-    // Admins and businesses never reach the switch, whatever they send.
+  await step('the owner and an authorised admin control the platform booking mode', async () => {
+    // A business can never reach the switch, whatever it sends.
     const byBusiness = await business.patch('/api/owner/booking-mode', {
       mode: 'special_services'
     });
     assert.equal(byBusiness.status, 403, 'a business cannot change the booking button');
+
+    // An authorised admin may switch it, and the control stays reachable while
+    // Special Feature is active: it must never disable itself.
     const byAdmin = await globalAdmin.patch('/api/owner/booking-mode', {
       mode: 'special_services'
     });
-    assert.equal(byAdmin.status, 403, 'an admin cannot change the booking button');
+    assert.equal(byAdmin.status, 200, byAdmin.text);
+    assert.equal(byAdmin.json.mode, 'special_services');
+    const adminControl = await globalAdmin.get('/api/owner/booking-mode');
+    assert.equal(adminControl.status, 200, 'the admin control remains available in Special Feature');
+    assert.equal(adminControl.json.mode, 'special_services');
 
     // Exactly two modes exist; anything else is refused rather than invented.
     const invented = await owner.patch('/api/owner/booking-mode', { mode: 'premium' });
@@ -999,26 +1006,35 @@ try {
     assert.equal(special.status, 200, special.text);
     assert.equal(special.json.mode, 'special_services');
     const metaSpecial = await anon.get('/api/meta');
-    assert.equal(metaSpecial.json.booking_mode, 'special_services', 'the panels read the new mode');
+    assert.equal(metaSpecial.json.booking_mode, 'special_services', 'every panel reads the new mode');
 
-    // New car bookings are blocked on the server, even through direct API calls.
+    // The switch is global: creation AND the business/driver booking lists are
+    // closed on the server, so no old link or direct request gets in.
     const blocked = await business.post('/api/bookings', {});
     assert.equal(blocked.status, 409, blocked.text);
     assert.equal(blocked.json.error, 'booking_disabled');
     const closedRide = await anon.post('/api/ride-bookings', { category: 'Go', details: 'test' });
     assert.equal(closedRide.status, 503, 'the public ride booking form is closed too');
+    const businessList = await business.get('/api/bookings/mine');
+    assert.equal(businessList.status, 409, 'the business booking list is closed, not relabelled');
+    assert.equal(businessList.json.error, 'booking_disabled');
+    const driverList = await drivers[0].get('/api/bookings/driver/mine');
+    assert.equal(driverList.status, 409, 'the driver booking list and history are closed too');
 
     // Stored history survives the switch untouched.
-    const history = await business.get('/api/bookings/mine');
-    assert.equal(history.status, 200);
-    assert.ok(history.json.bookings.length > 0, 'past bookings survive Special Services');
+    const archiveSpecial = await owner.get('/api/owner/bookings/archive');
+    assert.equal(archiveSpecial.status, 200, archiveSpecial.text);
+    assert.ok(archiveSpecial.json.bookings.length > 0, 'past bookings survive Special Feature');
 
     const back = await owner.patch('/api/owner/booking-mode', { mode: 'book_car' });
     assert.equal(back.status, 200, back.text);
     assert.equal(back.json.mode, 'book_car');
     const metaBack = await anon.get('/api/meta');
     assert.equal(metaBack.json.booking_mode, 'book_car');
-    // Creation is released again: {} now fails validation, not the mode gate.
+    // Everything is released again: the list reads and {} now fails validation,
+    // not the mode gate.
+    const businessListBack = await business.get('/api/bookings/mine');
+    assert.equal(businessListBack.status, 200, 'the business booking list is readable again');
     const released = await business.post('/api/bookings', {});
     assert.notEqual(released.status, 409, 'Book a Car works again after switching back');
   });
