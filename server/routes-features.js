@@ -25,7 +25,8 @@ import {
   nextRideRef,
   newBookingId,
   validOffers,
-  openOffers
+  openOffers,
+  bookingEnabled
 } from './bookings.js';
 
 const router = Router();
@@ -52,7 +53,11 @@ function image(value, field) {
 
 function rideBookingSettings() {
   const raw = data().settings.rideBooking || {};
-  return { enabled: raw.enabled !== false };
+  // The owner's Booking Button Settings switch is authoritative: choosing
+  // Special Services turns the whole ride booking system off (no public
+  // bookings, no new distribution), while stored bookings and history stay
+  // untouched and come back when the owner selects Book a Car again.
+  return { enabled: raw.enabled !== false && bookingEnabled() };
 }
 
 /** Workers that may receive ride bookings: approved by the admin, still active. */
