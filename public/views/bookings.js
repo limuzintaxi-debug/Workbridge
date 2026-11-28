@@ -534,6 +534,33 @@ function offerForm(booking) {
   </form>`;
 }
 
+/**
+ * Shown instead of the ride booking screens while the owner has selected
+ * "Special Services" in Booking Button Settings. It renders no booking form, no
+ * History button and no stored bookings: the mode hides and disables the
+ * interface only, and never deletes a booking record.
+ */
+export function specialServicesView(ctx) {
+  const panel =
+    ctx && ctx.user && ctx.user.role === 'worker'
+      ? { title: 'Special Services', path: '/worker', tabs: [['#/worker', 'Dashboard']] }
+      : { title: 'Special Services', path: '/business', tabs: [['#/business', 'Dashboard']] };
+  return {
+    title: panel.title,
+    html: panelShell({
+      title: 'Special Services',
+      subtitle: 'Book a Car is unavailable right now.',
+      tabs: panel.tabs,
+      path: panel.path,
+      body: `<section class="card">
+        <h2 style="margin-top:0">Special Services</h2>
+        <p class="muted">The owner has switched this button to Special Services, so new car bookings cannot be created at the moment.</p>
+        <p class="muted">Your accounts, agreements, invoices and stored booking records are unaffected.</p>
+      </section>`
+    })
+  };
+}
+
 export async function driverBookingsView(ctx) {
   const [available, mine] = await Promise.all([
     api.get('/bookings/available'),

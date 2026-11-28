@@ -3,8 +3,13 @@ import { esc, toast, busy, formObject, pill, money, fmtDate, empty, ageBadge } f
 import { panelShell, jobCard, options, statCards, invoiceList } from './common.js';
 
 // The primary ride action sits in the dashboard header beside Share link, so it
-// is reachable without scrolling to the bottom of the page.
-const BOOK_CAR_CTA = '<a class="btn btn-navy btn-sm" href="#/business/bookings">Book a Car</a>';
+// is reachable without scrolling to the bottom of the page. Its label follows the
+// owner's "Booking Button Settings" mode (Book a Car / Special Services).
+function bookCarCta(ctx) {
+  const label =
+    ctx && ctx.meta && ctx.meta.booking_mode === 'special_services' ? 'Special Services' : 'Book a Car';
+  return `<a class="btn btn-navy btn-sm" href="#/business/bookings">${label}</a>`;
+}
 
 const TABS = [
   ['#/business', 'Dashboard'],
@@ -80,7 +85,7 @@ async function overview(ctx) {
 
   return {
     title: 'Business dashboard',
-    html: shell('/business', 'Business dashboard', `Signed in as ${ctx.user.full_name}`, body, BOOK_CAR_CTA)
+    html: shell('/business', 'Business dashboard', `Signed in as ${ctx.user.full_name}`, body, bookCarCta(ctx))
   };
 }
 

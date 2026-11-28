@@ -80,6 +80,21 @@ const PUBLIC_NAV = [
   ['#/support', 'nav.help']
 ];
 
+// Owner-controlled "Booking Button Settings": the only two labels are
+// "Book a Car" and "Special Services". The same switch hides the worker
+// booking links so no stale booking button survives the mode change.
+function bookingsOn() {
+  return (state.meta && state.meta.booking_mode) !== 'special_services';
+}
+
+const HIDDEN_WHEN_SPECIAL = new Set(['#/worker/bookings', '#/worker/ride-bookings']);
+const BOOKING_LABELS = new Set(['Book a Car', 'Book Your Car', 'Bookings & Payments', 'Ride Booking']);
+
+function navLabel(key) {
+  if (!bookingsOn() && BOOKING_LABELS.has(key)) return 'Special Services';
+  return key;
+}
+
 function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
   const links = role ? NAV[role] || [] : PUBLIC_NAV;
@@ -87,7 +102,8 @@ function topbarHtml(path) {
   return `<a class="brand" href="#/"><img src="/assets/logo.png?v=2" alt="" width="51" height="34" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>
     <nav>
       ${links
-        .map(([href, key]) => `<a href="${href}" class="${active(href)}">${esc(t(key))}</a>`)
+        .filter(([href]) => bookingsOn() || !HIDDEN_WHEN_SPECIAL.has(href))
+        .map(([href, key]) => `<a href="${href}" class="${active(href)}">${esc(t(navLabel(key)))}</a>`)
         .join('')}
       ${role ? bellHtml() : ''}
       ${langSwitcher()}
@@ -174,7 +190,7 @@ async function route(path, parts, query) {
   if (path === '/institutions') return pub.institutionsView(ctx);
   if (path === '/reset-password') return account.resetPasswordView(ctx);
   if (path === '/setup') return account.setupView(ctx);
-  if (path === '/book-car') return ride.bookCarView(ctx);
+  if (path === '/book-car') return bookingsOn() ? ride.bookCarView(ctx) : bookings.specialServicesView(ctx);
   // Private customer tracking link: compare offers and choose a driver.
   if (parts[0] === 'track' && parts[1]) return ride.trackBookingView(ctx, parts[1]);
   if (path === '/mall') return mall.mallView(ctx);
@@ -193,8 +209,18 @@ async function route(path, parts, query) {
   if (parts[0] === 'chat' && parts[1]) {
     return guardAny(['worker', 'business'], ctx) || chat.chatView(ctx, parts[1]);
   }
-  if (path === '/business/bookings') return guard('business', ctx) || bookings.businessBookingsView(ctx);
-  if (path === '/worker/bookings') return guard('worker', ctx) || bookings.driverBookingsView(ctx);
+  // With "Special Services" selected the booking screens are replaced, so a
+  // saved link or bookmark cannot reach the booking form or its history.
+  if (path === '/business/bookings')
+    return (
+      guard('business', ctx) ||
+      (bookingsOn() ? bookings.businessBookingsView(ctx) : bookings.specialServicesView(ctx))
+    );
+  if (path === '/worker/bookings')
+    return (
+      guard('worker', ctx) ||
+      (bookingsOn() ? bookings.driverBookingsView(ctx) : bookings.specialServicesView(ctx))
+    );
   if (path === '/admin/drivers') return guard('admin', ctx) || bookings.adminDriversView(ctx);
   if (path === '/admin/bookings') return guard('admin', ctx) || bookings.adminBookingsView(ctx);
   if (path === '/owner/platform') return guard('owner', ctx) || bookings.ownerPlatformView(ctx);
