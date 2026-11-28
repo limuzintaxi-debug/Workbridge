@@ -3,12 +3,12 @@ import { esc, toast, busy, formObject, pill, money, fmtDate, empty, ageBadge } f
 import { panelShell, jobCard, options, statCards, invoiceList } from './common.js';
 
 // The primary ride action sits in the dashboard header beside Share link, so it
-// is reachable without scrolling to the bottom of the page. Its label follows the
-// owner's "Booking Button Settings" mode (Book a Car / Special Feature).
+// is reachable without scrolling to the bottom of the page. When the owner (or an
+// authorised admin) switches the platform to "Special Feature" the whole booking
+// entry disappears from this panel — no relabelled button is left behind.
 function bookCarCta(ctx) {
-  const label =
-    ctx && ctx.meta && ctx.meta.booking_mode === 'special_services' ? 'Special Feature' : 'Book a Car';
-  return `<a class="btn btn-navy btn-sm" href="#/business/bookings">${label}</a>`;
+  if (ctx && ctx.meta && ctx.meta.booking_mode === 'special_services') return '';
+  return '<a class="btn btn-navy btn-sm" href="#/business/bookings">Book a Car</a>';
 }
 
 const TABS = [
