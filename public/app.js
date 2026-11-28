@@ -81,7 +81,7 @@ const PUBLIC_NAV = [
 ];
 
 // Owner-controlled "Booking Button Settings": the only two labels are
-// "Book a Car" and "Special Services". The same switch hides the worker
+// "Book a Car" and "Special Feature". The same switch hides the worker
 // booking links so no stale booking button survives the mode change.
 function bookingsOn() {
   return (state.meta && state.meta.booking_mode) !== 'special_services';
@@ -91,7 +91,7 @@ const HIDDEN_WHEN_SPECIAL = new Set(['#/worker/bookings', '#/worker/ride-booking
 const BOOKING_LABELS = new Set(['Book a Car', 'Book Your Car', 'Bookings & Payments', 'Ride Booking']);
 
 function navLabel(key) {
-  if (!bookingsOn() && BOOKING_LABELS.has(key)) return 'Special Services';
+  if (!bookingsOn() && BOOKING_LABELS.has(key)) return 'Special Feature';
   return key;
 }
 
@@ -99,7 +99,7 @@ function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
   const links = role ? NAV[role] || [] : PUBLIC_NAV;
   const active = (href) => (`#${path}` === href || (`#${path}`).startsWith(`${href}/`) ? 'active' : '');
-  return `<a class="brand" href="#/"><img src="/assets/logo.png?v=2" alt="" width="51" height="34" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>
+  return `<a class="brand" href="#/"><img src="/assets/logo.png?v=3" alt="" width="40" height="40" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>
     <nav>
       ${links
         .filter(([href]) => bookingsOn() || !HIDDEN_WHEN_SPECIAL.has(href))
@@ -118,7 +118,7 @@ function topbarHtml(path) {
 }
 
 function footerHtml() {
-  return `<div><img class="footer-logo" src="/assets/logo.png?v=2" alt="WORKBRIDGE" width="66" height="44" /> WORKBRIDGE — ${esc(t('brand.tagline'))}</div>
+  return `<div><img class="footer-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE" width="48" height="48" /> WORKBRIDGE — ${esc(t('brand.tagline'))}</div>
     <div style="margin-top:6px">Help &amp; Support: <a href="mailto:Limuzin@196vip.si">Limuzin@196vip.si</a> · <a href="#/institutions">${esc(
       t('home.institutionTitle')
     )}</a></div>
@@ -203,14 +203,19 @@ async function route(path, parts, query) {
   // owner can authenticate without going through the admin login page.
   if (path === '/owner/signin') return pub.ownerSigninView(ctx);
   if (path === '/admin/recover') return pub.adminRecoverView(ctx);
-  if (path === '/worker/ride-bookings') return guard('worker', ctx) || ride.workerRideView(ctx);
+  if (path === '/worker/ride-bookings')
+    return (
+      guard('worker', ctx) ||
+      (bookingsOn() ? ride.workerRideView(ctx) : bookings.specialServicesView(ctx))
+    );
   // Booking system, one view per panel. Declared before the generic panel
   // matcher so these paths never fall through to the default panel view.
   if (parts[0] === 'chat' && parts[1]) {
     return guardAny(['worker', 'business'], ctx) || chat.chatView(ctx, parts[1]);
   }
-  // With "Special Services" selected the booking screens are replaced, so a
-  // saved link or bookmark cannot reach the booking form or its history.
+  // With "Special Feature" selected the booking screens are replaced, so a
+  // saved link or bookmark cannot reach the booking form, its actions or the
+  // Worker Booking History — the switch only locks, never deletes records.
   if (path === '/business/bookings')
     return (
       guard('business', ctx) ||

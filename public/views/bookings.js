@@ -536,25 +536,25 @@ function offerForm(booking) {
 
 /**
  * Shown instead of the ride booking screens while the owner has selected
- * "Special Services" in Booking Button Settings. It renders no booking form, no
- * History button and no stored bookings: the mode hides and disables the
+ * "Special Feature" in Booking Button Settings. It renders no booking form, no
+ * History button and no stored bookings: the mode locks and disables the
  * interface only, and never deletes a booking record.
  */
 export function specialServicesView(ctx) {
   const panel =
     ctx && ctx.user && ctx.user.role === 'worker'
-      ? { title: 'Special Services', path: '/worker', tabs: [['#/worker', 'Dashboard']] }
-      : { title: 'Special Services', path: '/business', tabs: [['#/business', 'Dashboard']] };
+      ? { title: 'Special Feature', path: '/worker', tabs: [['#/worker', 'Dashboard']] }
+      : { title: 'Special Feature', path: '/business', tabs: [['#/business', 'Dashboard']] };
   return {
     title: panel.title,
     html: panelShell({
-      title: 'Special Services',
+      title: 'Special Feature',
       subtitle: 'Book a Car is unavailable right now.',
       tabs: panel.tabs,
       path: panel.path,
       body: `<section class="card">
-        <h2 style="margin-top:0">Special Services</h2>
-        <p class="muted">The owner has switched this button to Special Services, so new car bookings cannot be created at the moment.</p>
+        <h2 style="margin-top:0">Special Feature</h2>
+        <p class="muted">The owner has switched this button to Special Feature, so new car bookings cannot be created and the booking screens stay locked.</p>
         <p class="muted">Your accounts, agreements, invoices and stored booking records are unaffected.</p>
       </section>`
     })
@@ -615,7 +615,7 @@ export async function driverBookingsView(ctx) {
     ? pastBookings.map((booking) => driverCard(booking)).join('')
     : '<div class="empty">No previous bookings.</div>';
 
-  // Under Special Services the owner has switched the booking system off, so
+  // Under Special Feature the owner has switched the booking system off, so
   // this panel keeps no Booking History button or section. Nothing is deleted:
   // the stored rides reappear as soon as the owner switches back to Book a Car.
   const specialMode = Boolean(ctx && ctx.meta && ctx.meta.booking_mode === 'special_services');

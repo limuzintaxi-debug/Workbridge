@@ -47,7 +47,7 @@ router.use((req, res, next) => {
   if (bookingEnabled()) return next();
   return res.status(409).json({
     error: 'booking_disabled',
-    message: 'Book a Car is unavailable. The owner has switched the booking button to Special Services.'
+    message: 'Book a Car is unavailable. The owner has switched the booking button to Special Feature.'
   });
 });
 
@@ -684,7 +684,7 @@ router.get('/owner/booking-mode', requireRole('owner'), (req, res) => {
 router.patch('/owner/booking-mode', requireRole('owner'), async (req, res) => {
   const mode = String((req.body && req.body.mode) || '').trim();
   if (!BOOKING_MODES.includes(mode)) {
-    return fail(res, 400, 'invalid_mode', 'Choose either Book a Car or Special Services.');
+    return fail(res, 400, 'invalid_mode', 'Choose either Book a Car or Special Feature.');
   }
   const stamp = { mode, updated_at: new Date().toISOString(), updated_by: req.user.id };
   data().settings.bookingButton = stamp;
@@ -692,7 +692,7 @@ router.patch('/owner/booking-mode', requireRole('owner'), async (req, res) => {
   if (!saved.ok) {
     return fail(res, 503, 'storage_failed', 'The setting could not be saved. Please try again.');
   }
-  res.json({ mode, options: BOOKING_MODES, message: `Booking button set to ${mode === 'book_car' ? 'Book a Car' : 'Special Services'}.` });
+  res.json({ mode, options: BOOKING_MODES, message: `Booking button set to ${mode === 'book_car' ? 'Book a Car' : 'Special Feature'}.` });
 });
 
 /** Owner-only archive: every stored booking, newest first. */

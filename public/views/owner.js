@@ -265,7 +265,7 @@ async function bookingButtonView(ctx) {
     <h3 style="margin-top:0">Booking Button Settings</h3>
     <p class="muted" style="margin:0 0 12px">Two options only. This changes the label and switches the booking system on or off; stored bookings are never deleted by it.</p>
     ${option('book_car', 'Book a Car', 'Shows “Book a Car”. The booking system works normally in the Business and Worker panels.')}
-    ${option('special_services', 'Special Services', 'Shows “Special Services”. New car bookings are blocked and the Worker Booking History is hidden.')}
+    ${option('special_services', 'Special Feature', 'Shows “Special Feature”. New car bookings are blocked, the booking screens stay locked and the Worker Booking History is locked.')}
     <button type="submit" class="btn btn-navy">Save setting</button>
   </form>`;
 
@@ -311,7 +311,7 @@ async function bookingButtonView(ctx) {
     html: shell(
       '#/owner/booking-button',
       'Booking Button Settings',
-      'Choose whether the booking button reads Book a Car or Special Services.',
+      'Choose whether the booking button reads Book a Car or Special Feature.',
       `${settingsCard}
       <div class="card">
         <h3 style="margin-top:0">Old bookings (${rows.length})</h3>

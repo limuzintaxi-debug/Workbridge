@@ -4,10 +4,10 @@ import { panelShell, jobCard, options, statCards, invoiceList } from './common.j
 
 // The primary ride action sits in the dashboard header beside Share link, so it
 // is reachable without scrolling to the bottom of the page. Its label follows the
-// owner's "Booking Button Settings" mode (Book a Car / Special Services).
+// owner's "Booking Button Settings" mode (Book a Car / Special Feature).
 function bookCarCta(ctx) {
   const label =
-    ctx && ctx.meta && ctx.meta.booking_mode === 'special_services' ? 'Special Services' : 'Book a Car';
+    ctx && ctx.meta && ctx.meta.booking_mode === 'special_services' ? 'Special Feature' : 'Book a Car';
   return `<a class="btn btn-navy btn-sm" href="#/business/bookings">${label}</a>`;
 }
 
