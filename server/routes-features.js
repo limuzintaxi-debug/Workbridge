@@ -270,7 +270,14 @@ router.patch('/ride-booking/settings', requireRole('admin'), (req, res) => {
   const enabled = Boolean((req.body || {}).enabled);
   saveSettings({ rideBooking: { enabled } });
   persist();
-  res.json({ enabled: rideBookingSettings().enabled });
+  // Closing ride booking only stops new public requests and new driver
+  // distribution. Stored bookings, offers and history are never touched.
+  res.json({
+    enabled: rideBookingSettings().enabled,
+    message: enabled
+      ? 'Ride booking is open. Eligible drivers receive new requests again.'
+      : 'Ride booking is closed. No new requests are accepted; stored bookings and history are kept.'
+  });
 });
 
 router.patch('/ride-booking/workers/:id', requireRole('admin'), (req, res) => {

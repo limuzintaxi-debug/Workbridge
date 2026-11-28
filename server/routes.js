@@ -198,7 +198,14 @@ router.get('/meta', (req, res) => {
     booking_mode:
       settings.bookingButton && settings.bookingButton.mode === 'special_services'
         ? 'special_services'
-        : 'book_car'
+        : 'book_car',
+    // The owner's separate ride booking switch. It mirrors rideBookingSettings()
+    // in routes-features.js: ride booking is closed either because the owner
+    // closed it or because Special Feature has the booking system switched off.
+    ride_booking_open:
+      settings.rideBooking && settings.rideBooking.enabled === false
+        ? false
+        : !(settings.bookingButton && settings.bookingButton.mode === 'special_services')
   });
 });
 

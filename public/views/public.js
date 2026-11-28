@@ -13,7 +13,12 @@ const SUPPORT_EMAIL = 'Limuzin@196vip.si';
 // removed entirely rather than relabelled, so no dead link remains on the home
 // page. The route itself is redirected too, so an old link cannot reach it.
 function homeBookingCard(ctx) {
-  if (ctx && ctx.meta && ctx.meta.booking_mode === 'special_services') return '';
+  if (ctx && ctx.meta) {
+    if (ctx.meta.booking_mode === 'special_services') return '';
+    // The owner can close ride booking on its own, without changing the
+    // booking button mode. A closed switch removes the entry, not the page.
+    if (ctx.meta.ride_booking_open === false) return '';
+  }
   return `<div class="card">
         <h3>BOOK YOUR CAR</h3>
         <p class="muted">Small Car, Go, Business or VIP — send a booking in one simple step.</p>
