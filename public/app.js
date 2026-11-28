@@ -6,7 +6,7 @@ import { esc, setDefaultCurrency } from './ui.js?v=23';
 import { initLang, t, langSwitcher, applyDirection, bindLangSwitcher } from './i18n.js?v=26';
 import { bellHtml, initNotifications } from './notify.js?v=27';
 import { initChatPopup } from './chat-popup.js?v=1';
-import * as pub from './views/public.js?v=23';
+import * as pub from './views/public.js?v=24';
 import * as worker from './views/worker.js?v=23';
 import * as business from './views/business.js?v=23';
 import * as admin from './views/admin.js?v=23';
@@ -14,7 +14,7 @@ import * as docs from './views/docs.js?v=23';
 import * as account from './views/account.js?v=23';
 import * as ride from './views/ride.js?v=23';
 import * as mall from './views/mall.js?v=23';
-import * as owner from './views/owner.js?v=23';
+import * as owner from './views/owner.js?v=24';
 import * as bookings from './views/bookings.js?v=26';
 import * as chat from './views/chat.js?v=26';
 import { openAgreementView } from './views/agreement-open.js?v=23';
@@ -87,6 +87,15 @@ function bookingsOn() {
   return (state.meta && state.meta.booking_mode) !== 'special_services';
 }
 
+// The owner's separate ride booking switch. Closing it hides the public
+// Book Your Car entry and the worker ride booking link, while Book a Car
+// (business bookings) keeps working exactly as before.
+function rideBookingOpen() {
+  if (!state.meta) return true;
+  if (state.meta.booking_mode === 'special_services') return false;
+  return state.meta.ride_booking_open !== false;
+}
+
 // Every booking entry is removed from the navigation while "Special Feature" is
 // active — nothing is relabelled, so no booking button or history link survives.
 const HIDDEN_WHEN_SPECIAL = new Set([
@@ -96,6 +105,10 @@ const HIDDEN_WHEN_SPECIAL = new Set([
   '#/business/bookings'
 ]);
 
+// Removed only while the owner has ride booking closed. The pages themselves
+// still answer and explain that booking is closed, so an old link is harmless.
+const HIDDEN_WHEN_RIDE_CLOSED = new Set(['#/book-car', '#/worker/ride-bookings']);
+
 function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
   const links = role ? NAV[role] || [] : PUBLIC_NAV;
@@ -104,6 +117,7 @@ function topbarHtml(path) {
     <nav>
       ${links
         .filter(([href]) => bookingsOn() || !HIDDEN_WHEN_SPECIAL.has(href))
+        .filter(([href]) => rideBookingOpen() || !HIDDEN_WHEN_RIDE_CLOSED.has(href))
         .map(([href, key]) => `<a href="${href}" class="${active(href)}">${esc(t(key))}</a>`)
         .join('')}
       ${role ? bellHtml() : ''}

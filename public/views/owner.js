@@ -257,6 +257,29 @@ async function bookingButtonView(ctx) {
   const rows = Array.isArray(archive.bookings) ? archive.bookings : [];
   const audit = Array.isArray(archive.audit) ? archive.audit : [];
 
+  // The owner's separate ride booking switch. It is independent of the two
+  // booking button modes: closing it stops new public Book Your Car requests
+  // and new driver distribution while Book a Car (business bookings) and every
+  // stored record stay exactly as they are.
+  const rideOpen = Boolean(ctx && ctx.meta && ctx.meta.ride_booking_open);
+  const rideLocked = mode === 'special_services';
+  const rideCard = `<div class="card" id="ride-booking-card" style="margin-bottom:16px">
+    <h3 style="margin-top:0">Ride Booking</h3>
+    <p class="muted" style="margin:0 0 12px">Close ride booking to stop new Book Your Car requests and new driver distribution. Stored bookings, offers and history are always kept — nothing is deleted.</p>
+    <p style="margin:0 0 12px">Ride booking is: <strong id="ride-booking-state">${
+      rideOpen ? 'Open' : 'Closed'
+    }</strong></p>
+    ${
+      rideLocked
+        ? '<p class="muted" style="margin:0">Special Feature is active, so ride booking is closed. Switch to Book a Car to open it again.</p>'
+        : `<button type="button" class="btn ${
+            rideOpen ? 'btn-ghost' : 'btn-navy'
+          }" id="ride-booking-toggle">${
+            rideOpen ? 'Close ride booking' : 'Open ride booking'
+          }</button>`
+    }
+  </div>`;
+
   // One permanent control: tapping it switches the platform between the two
   // states and saves immediately. It is never hidden or disabled by its own
   // setting, so the owner can always switch back.
@@ -315,6 +338,7 @@ async function bookingButtonView(ctx) {
       'Booking Button Settings',
       'Choose whether the booking button reads Book a Car or Special Feature.',
       `${settingsCard}
+      ${rideCard}
       <div class="card">
         <h3 style="margin-top:0">Old bookings (${rows.length})</h3>
         <p class="muted" style="margin:0 0 10px">Only the owner can delete a historical booking, and every deletion asks for confirmation first.</p>
@@ -341,6 +365,23 @@ async function bookingButtonView(ctx) {
           } catch (error) {
             toast(error.message, 'error');
             busy(toggle, false);
+          }
+        });
+      }
+
+      const rideToggle = document.getElementById('ride-booking-toggle');
+      if (rideToggle) {
+        rideToggle.addEventListener('click', async () => {
+          const next = !rideOpen;
+          busy(rideToggle, true, 'Saving…');
+          try {
+            const result = await api.patch('/ride-booking/settings', { enabled: next });
+            if (ctx.meta) ctx.meta.ride_booking_open = result.enabled === true;
+            toast(result.message || 'Setting saved.', 'ok');
+            await ctx.refresh();
+          } catch (error) {
+            toast(error.message, 'error');
+            busy(rideToggle, false);
           }
         });
       }
