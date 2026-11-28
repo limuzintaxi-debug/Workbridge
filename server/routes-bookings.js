@@ -28,10 +28,28 @@ import {
   roundMoney,
   scopedBookings,
   validOffers,
-  openOffers
+  openOffers,
+  bookingMode,
+  bookingEnabled
 } from './bookings.js';
+import { saveSettings } from './store.js';
 
 const router = Router();
+
+/**
+ * Owner "Booking Button Settings". With Special Services selected the ride
+ * booking system is switched off, so a POST here is refused even when the
+ * request comes from an old saved link or is sent straight to the API. Stored
+ * bookings are never deleted by this switch.
+ */
+router.use((req, res, next) => {
+  if (req.method !== 'POST' || req.path !== '/bookings') return next();
+  if (bookingEnabled()) return next();
+  return res.status(409).json({
+    error: 'booking_disabled',
+    message: 'Book a Car is unavailable. The owner has switched the booking button to Special Services.'
+  });
+});
 
 function fail(res, status, error, message) {
   return res.status(status).json({ error, message });
@@ -648,6 +666,86 @@ router.get('/admin/payments', requireRole('admin'), (req, res) => {
 });
 
 /* -------------------------------------------------------------------- owner */
+
+const BOOKING_MODES = ['book_car', 'special_services'];
+
+async function saveBookingSettings(patch) {
+  await saveSettings(patch);
+  // persist() alone is fire-and-forget, so wait for the real write when the
+  // storage layer exposes it and report a genuine failure instead of "saved".
+  const flushed = typeof flushNow === 'function' ? await flushNow() : { ok: true };
+  return flushed && flushed.ok === false ? flushed : { ok: true };
+}
+
+router.get('/owner/booking-mode', requireRole('owner'), (req, res) => {
+  res.json({ mode: bookingMode(), options: BOOKING_MODES });
+});
+
+router.patch('/owner/booking-mode', requireRole('owner'), async (req, res) => {
+  const mode = String((req.body && req.body.mode) || '').trim();
+  if (!BOOKING_MODES.includes(mode)) {
+    return fail(res, 400, 'invalid_mode', 'Choose either Book a Car or Special Services.');
+  }
+  const stamp = { mode, updated_at: new Date().toISOString(), updated_by: req.user.id };
+  data().settings.bookingButton = stamp;
+  const saved = await saveBookingSettings({ bookingButton: stamp });
+  if (!saved.ok) {
+    return fail(res, 503, 'storage_failed', 'The setting could not be saved. Please try again.');
+  }
+  res.json({ mode, options: BOOKING_MODES, message: `Booking button set to ${mode === 'book_car' ? 'Book a Car' : 'Special Services'}.` });
+});
+
+/** Owner-only archive: every stored booking, newest first. */
+router.get('/owner/bookings/archive', requireRole('owner'), (req, res) => {
+  const rows = (data().rideBookings || [])
+    .filter((booking) => booking && booking.id)
+    .map((booking) => ({
+      id: booking.id,
+      reference: booking.reference || booking.id,
+      status: booking.status || '',
+      business: booking.business_name || '',
+      driver: booking.driver_name || '',
+      vehicle: booking.vehicle_name || '',
+      price: booking.agreed_price != null ? booking.agreed_price : booking.total_amount,
+      currency: (booking.payment && booking.payment.currency) || '',
+      date: booking.date || '',
+      created_at: booking.created_at || ''
+    }))
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  res.json({ bookings: rows, audit: (data().settings && data().settings.bookingAudit) || [] });
+});
+
+/** Owner-only hard delete of one historical booking, with an audit entry. */
+router.delete('/owner/bookings/:id', requireRole('owner'), async (req, res) => {
+  const db = data();
+  const rows = db.rideBookings || [];
+  const index = rows.findIndex((booking) => booking && booking.id === req.params.id);
+  if (index === -1) return fail(res, 404, 'not_found', 'That booking no longer exists.');
+
+  const [removed] = rows.splice(index, 1);
+  const settings = db.settings;
+  const audit = Array.isArray(settings.bookingAudit) ? settings.bookingAudit : [];
+  audit.unshift({
+    action: 'booking_deleted',
+    booking_id: removed.id,
+    reference: removed.reference || removed.id,
+    status: removed.status || '',
+    business_id: removed.business_id || null,
+    driver_id: removed.selected_driver_id || null,
+    amount: removed.agreed_price != null ? removed.agreed_price : (removed.payment && removed.payment.total) || null,
+    by: req.user.id,
+    at: new Date().toISOString()
+  });
+  settings.bookingAudit = audit.slice(0, 500);
+  const saved = await saveBookingSettings({ bookingAudit: settings.bookingAudit });
+  if (!saved.ok) {
+    // Put the booking back so a failed write can never look like a deletion.
+    rows.splice(index, 0, removed);
+    settings.bookingAudit = audit.slice(1);
+    return fail(res, 503, 'storage_failed', 'The booking could not be deleted. Please try again.');
+  }
+  res.json({ deleted: removed.id, audit: settings.bookingAudit.slice(0, 20) });
+});
 
 router.get('/owner/platform', requireRole('owner'), (req, res) => {
   const db = data();

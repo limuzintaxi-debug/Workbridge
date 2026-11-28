@@ -114,6 +114,10 @@ export function commissionSummary(entries = commissionLedger()) {
   }
   return {
     count: entries.length,
-    by_currency: [...byCurrency.values()].sort((a, b) => a.currency.localeCompare(b.currency))
+    // A missing or non-string currency must never break the overview: the admin
+    // dashboard calls this endpoint and shows "Something went wrong" on a 500.
+    by_currency: [...byCurrency.values()].sort((a, b) =>
+      String(a.currency || '').localeCompare(String(b.currency || ''))
+    )
   };
 }
