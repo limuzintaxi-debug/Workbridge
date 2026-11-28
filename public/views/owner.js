@@ -11,7 +11,8 @@ import { panelShell } from './common.js';
 
 const TABS = [
   ['#/owner', 'Applications'],
-  ['#/owner/admins', 'Admins']
+  ['#/owner/admins', 'Admins'],
+  ['#/owner/booking-button', 'Booking Button']
 ];
 
 function shell(path, title, subtitle, body) {
@@ -241,9 +242,132 @@ async function adminsView(ctx) {
   };
 }
 
+/**
+ * "Booking Button Settings" — the owner's only switch for the ride booking
+ * label, and the only place an old booking can be deleted. Both endpoints are
+ * owner-only on the server, so an admin account cannot reach them.
+ */
+async function bookingButtonView(ctx) {
+  const [modeResult, archive] = await Promise.all([
+    api.get('/owner/booking-mode'),
+    api.get('/owner/bookings/archive')
+  ]);
+  const mode = modeResult.mode === 'special_services' ? 'special_services' : 'book_car';
+  const rows = Array.isArray(archive.bookings) ? archive.bookings : [];
+  const audit = Array.isArray(archive.audit) ? archive.audit : [];
+
+  const option = (value, label, hint) => `<label class="check" style="display:block;margin:0 0 12px">
+    <input type="radio" name="mode" value="${value}" ${mode === value ? 'checked' : ''} />
+    <b>${label}</b><span class="muted" style="display:block;margin-left:22px">${hint}</span>
+  </label>`;
+
+  const settingsCard = `<form class="card" id="booking-mode-form" style="margin-bottom:16px">
+    <h3 style="margin-top:0">Booking Button Settings</h3>
+    <p class="muted" style="margin:0 0 12px">Two options only. This changes the label and switches the booking system on or off; stored bookings are never deleted by it.</p>
+    ${option('book_car', 'Book a Car', 'Shows “Book a Car”. The booking system works normally in the Business and Worker panels.')}
+    ${option('special_services', 'Special Services', 'Shows “Special Services”. New car bookings are blocked and the Worker Booking History is hidden.')}
+    <button type="submit" class="btn btn-navy">Save setting</button>
+  </form>`;
+
+  const rowsHtml = rows.length
+    ? rows
+        .map(
+          (booking) => `<div class="card" style="margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div>
+                <strong>${esc(booking.reference)}</strong>
+                <p class="muted" style="margin:2px 0 0">${esc(booking.date || '—')} · ${esc(booking.status || '—')}${
+                  booking.business ? ` · ${esc(booking.business)}` : ''
+                }${booking.driver ? ` · ${esc(booking.driver)}` : ''}${
+                  booking.vehicle ? ` · ${esc(booking.vehicle)}` : ''
+                }</p>
+              </div>
+              <div style="text-align:right">
+                ${booking.price != null ? `<div><b>${esc(String(booking.price))}</b> ${esc(booking.currency || '')}</div>` : ''}
+                <button type="button" class="btn btn-ghost btn-sm" data-delete="${esc(booking.id)}" data-ref="${esc(
+                  booking.reference
+                )}">Delete</button>
+              </div>
+            </div>
+          </div>`
+        )
+        .join('')
+    : '<div class="empty">No bookings stored.</div>';
+
+  const auditHtml = audit.length
+    ? audit
+        .slice(0, 20)
+        .map(
+          (entry) =>
+            `<p class="muted" style="margin:2px 0">${esc(entry.at || '')} — deleted ${esc(
+              entry.reference || entry.booking_id || ''
+            )} (${esc(entry.status || '—')})</p>`
+        )
+        .join('')
+    : '<p class="muted" style="margin:0">No deletions recorded.</p>';
+
+  return {
+    title: 'Booking Button Settings',
+    html: shell(
+      '#/owner/booking-button',
+      'Booking Button Settings',
+      'Choose whether the booking button reads Book a Car or Special Services.',
+      `${settingsCard}
+      <div class="card">
+        <h3 style="margin-top:0">Old bookings (${rows.length})</h3>
+        <p class="muted" style="margin:0 0 10px">Only the owner can delete a historical booking, and every deletion asks for confirmation first.</p>
+        ${rowsHtml}
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3 style="margin-top:0">Deletion log</h3>
+        ${auditHtml}
+      </div>`
+    ),
+    mount() {
+      const form = document.getElementById('booking-mode-form');
+      if (form) {
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const button = form.querySelector('button[type="submit"]');
+          const chosen = (form.querySelector('input[name="mode"]:checked') || {}).value;
+          busy(button, true, 'Saving…');
+          try {
+            const result = await api.patch('/owner/booking-mode', { mode: chosen });
+            // Keep the shared boot metadata in step so the nav label updates at
+            // once instead of after a full reload.
+            if (ctx.meta) ctx.meta.booking_mode = result.mode;
+            toast(result.message || 'Setting saved.', 'ok');
+            await ctx.refresh();
+          } catch (error) {
+            toast(error.message, 'error');
+            busy(button, false);
+          }
+        });
+      }
+
+      for (const button of document.querySelectorAll('[data-delete]')) {
+        button.addEventListener('click', async () => {
+          const reference = button.dataset.ref || button.dataset.delete;
+          if (!window.confirm(`Permanently delete booking ${reference}? This cannot be undone.`)) return;
+          busy(button, true, 'Deleting…');
+          try {
+            await api.del(`/owner/bookings/${button.dataset.delete}`);
+            toast('Booking deleted.', 'ok');
+            await ctx.refresh();
+          } catch (error) {
+            toast(error.message, 'error');
+            busy(button, false);
+          }
+        });
+      }
+    }
+  };
+}
+
 export function view(ctx) {
   const section = ctx.parts[1];
   if (section === 'admins') return adminsView(ctx);
+  if (section === 'booking-button') return bookingButtonView(ctx);
   return applications(ctx);
 }
 
