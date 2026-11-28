@@ -51,6 +51,17 @@ router.use((req, res, next) => {
   });
 });
 
+// Read-side twin of the POST guard below: while "Special Feature" is active the
+// business and worker booking lists are refused too, so an old link, a saved
+// request or a direct API call cannot read the booking screens.
+function requireBookingsOn(req, res, next) {
+  if (bookingEnabled()) return next();
+  return res.status(409).json({
+    error: 'booking_disabled',
+    message: 'Book a Car is unavailable. The owner has switched the booking button to Special Feature.'
+  });
+}
+
 function fail(res, status, error, message) {
   return res.status(status).json({ error, message });
 }
@@ -176,7 +187,7 @@ router.post('/bookings', bookingBusiness, (req, res) => {
   res.status(201).json({ booking: bookingView(booking, req.user), notified_drivers: drivers.length });
 });
 
-router.get('/bookings/mine', bookingBusiness, (req, res) => {
+router.get('/bookings/mine', requireBookingsOn, bookingBusiness, (req, res) => {
   const list = (data().rideBookings || [])
     .filter((b) => b.kind === 'business' && b.business_id === req.user.id)
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
@@ -252,7 +263,7 @@ router.post('/bookings/:id/cancel', bookingBusiness, (req, res) => {
 
 /* ------------------------------------------------------------------- driver */
 
-router.get('/bookings/available', requireRole('worker'), (req, res) => {
+router.get('/bookings/available', requireBookingsOn, requireRole('worker'), (req, res) => {
   const list = (data().rideBookings || [])
     .filter((b) => isBookingRecord(b) && ['created', 'offers'].includes(b.status))
     .filter((b) => eligibleDriver(req.user, b))
@@ -261,7 +272,7 @@ router.get('/bookings/available', requireRole('worker'), (req, res) => {
   res.json({ bookings: list });
 });
 
-router.get('/bookings/driver/mine', requireRole('worker'), (req, res) => {
+router.get('/bookings/driver/mine', requireBookingsOn, requireRole('worker'), (req, res) => {
   const list = (data().rideBookings || [])
     .filter(
       (b) =>

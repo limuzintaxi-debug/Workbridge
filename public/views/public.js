@@ -9,6 +9,18 @@ import { options, institutionsCard } from './common.js';
 const PANEL_HOME = { worker: '#/worker', business: '#/business', admin: '#/admin', owner: '#/owner' };
 const SUPPORT_EMAIL = 'Limuzin@196vip.si';
 
+// With the owner's "Special Feature" switch active the public booking entry is
+// removed entirely rather than relabelled, so no dead link remains on the home
+// page. The route itself is redirected too, so an old link cannot reach it.
+function homeBookingCard(ctx) {
+  if (ctx && ctx.meta && ctx.meta.booking_mode === 'special_services') return '';
+  return `<div class="card">
+        <h3>BOOK YOUR CAR</h3>
+        <p class="muted">Small Car, Go, Business or VIP — send a booking in one simple step.</p>
+        <a class="btn btn-navy btn-sm" href="#/book-car">Book your car</a>
+      </div>`;
+}
+
 export async function homeView(ctx) {
   let institutions = [];
   try {
@@ -19,7 +31,7 @@ export async function homeView(ctx) {
 
   const html = `
   <section class="hero">
-    <img class="hero-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE logo" width="150" height="150" />
+    <img class="hero-logo" src="/assets/logo.png?v=4" alt="WORKBRIDGE logo" width="150" height="150" />
     <h1 class="hero-title">WORKBRIDGE</h1>
     <p class="tagline">Booking • Agreement • Institutional &amp; Social Support • Invoice Maker</p>
     <p class="hero-sub">Connecting Workers, Businesses &amp; Support Organizations</p>
@@ -47,11 +59,7 @@ export async function homeView(ctx) {
 
   <div class="container" style="padding-bottom:0">
     <div class="grid grid-2">
-      <div class="card">
-        <h3>BOOK YOUR CAR</h3>
-        <p class="muted">Small Car, Go, Business or VIP — send a booking in one simple step.</p>
-        <a class="btn btn-navy btn-sm" href="#/book-car">Book your car</a>
-      </div>
+      ${homeBookingCard(ctx)}
       <div class="card">
         <h3>WORKBRIDGE MALL</h3>
         <p class="muted">Vehicles to buy &amp; sell, and electronic shops with discount products.</p>
@@ -218,7 +226,7 @@ export async function adminSigninView(ctx) {
 
   const html = `<div class="container" style="max-width:640px">
     <div class="card">
-      <img class="auth-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE logo" width="120" height="120" />
+      <img class="auth-logo" src="/assets/logo.png?v=4" alt="WORKBRIDGE logo" width="120" height="120" />
       <h1>Administrator sign in</h1>
       <p class="muted">Owner Admin and Primary Admin accounts only.</p>
       ${adminNotice(status)}
@@ -292,7 +300,7 @@ export async function ownerSigninView(ctx) {
   if (ctx.user) return { redirect: PANEL_HOME[ctx.user.role] || '#/' };
   const html = `<div class="container" style="max-width:560px">
     <div class="card">
-      <img class="auth-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE logo" width="120" height="120" />
+      <img class="auth-logo" src="/assets/logo.png?v=4" alt="WORKBRIDGE logo" width="120" height="120" />
       <h1>Owner sign in</h1>
       <p class="muted">Private owner access. This page is not linked from the public website and shows no owner details.</p>
       <form id="owner-signin" novalidate>
@@ -490,7 +498,7 @@ export async function authView(ctx) {
 
   const html = `<div class="container" style="max-width:640px">
     <div class="card">
-      <img class="auth-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE logo" width="120" height="120" />
+      <img class="auth-logo" src="/assets/logo.png?v=4" alt="WORKBRIDGE logo" width="120" height="120" />
       <h1>${esc(title)}</h1>
       ${
         role === 'admin'

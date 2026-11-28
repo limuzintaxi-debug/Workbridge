@@ -100,7 +100,7 @@ function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
   const links = role ? NAV[role] || [] : PUBLIC_NAV;
   const active = (href) => (`#${path}` === href || (`#${path}`).startsWith(`${href}/`) ? 'active' : '');
-  return `<a class="brand" href="#/"><img src="/assets/logo.png?v=3" alt="" width="40" height="40" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>
+  return `<a class="brand" href="#/"><img src="/assets/logo.png?v=4" alt="" width="40" height="40" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>
     <nav>
       ${links
         .filter(([href]) => bookingsOn() || !HIDDEN_WHEN_SPECIAL.has(href))
@@ -119,7 +119,7 @@ function topbarHtml(path) {
 }
 
 function footerHtml() {
-  return `<div><img class="footer-logo" src="/assets/logo.png?v=3" alt="WORKBRIDGE" width="48" height="48" /> WORKBRIDGE — ${esc(t('brand.tagline'))}</div>
+  return `<div><img class="footer-logo" src="/assets/logo.png?v=4" alt="WORKBRIDGE" width="48" height="48" /> WORKBRIDGE — ${esc(t('brand.tagline'))}</div>
     <div style="margin-top:6px">Help &amp; Support: <a href="mailto:Limuzin@196vip.si">Limuzin@196vip.si</a> · <a href="#/institutions">${esc(
       t('home.institutionTitle')
     )}</a></div>

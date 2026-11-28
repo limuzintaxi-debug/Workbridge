@@ -9,7 +9,7 @@
  * fallback only, so each new deployment reaches an existing visitor on their
  * next load. /api/ is never intercepted.
  */
-const CACHE = 'workbridge-v11';
+const CACHE = 'workbridge-v12';
 
 const SHELL = [
   '/',
@@ -33,14 +33,14 @@ const SHELL = [
   '/notify.js',
   '/views/docs.js',
   '/views/agreement-open.js',
-  '/assets/logo.png?v=3',
-  '/assets/favicon-32.png?v=3',
-  '/assets/apple-touch-icon.png?v=3',
-  '/assets/icon-192.png?v=3',
-  '/assets/icon-512.png?v=3',
-  '/assets/icon-maskable-512.png?v=3',
-  '/assets/apple-touch-icon-152.png?v=3',
-  '/assets/apple-touch-icon-167.png?v=3',
+  '/assets/logo.png?v=4',
+  '/assets/favicon-32.png?v=4',
+  '/assets/apple-touch-icon.png?v=4',
+  '/assets/icon-192.png?v=4',
+  '/assets/icon-512.png?v=4',
+  '/assets/icon-maskable-512.png?v=4',
+  '/assets/apple-touch-icon-152.png?v=4',
+  '/assets/apple-touch-icon-167.png?v=4',
   '/assets/splash-1170x2532.png',
   '/assets/splash-1284x2778.png',
   '/assets/splash-1125x2436.png',
@@ -116,8 +116,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/assets/icon-192.png?v=3',
-      badge: '/assets/favicon-32.png?v=3',
+      icon: '/assets/icon-192.png?v=4',
+      badge: '/assets/favicon-32.png?v=4',
       tag: payload.tag || 'workbridge',
       data: { link }
     })

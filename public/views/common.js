@@ -3,7 +3,7 @@ import { esc, ageBadge, pill, money, fmtDate, fmtDateTime } from '../ui.js';
 // The ?v= query is deliberate: it makes every logo URL distinct from the one a
 // previously installed service worker cached, so the approved artwork replaces
 // the old mark instead of being served from cache.
-export const LOGO = '/assets/logo.png?v=3';
+export const LOGO = '/assets/logo.png?v=4';
 
 export function options(list, selected) {
   return (list || [])

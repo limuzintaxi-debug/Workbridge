@@ -46,18 +46,20 @@ const BADGE = {
   outerR: 252,
   innerR: 240,
   ink: '#0a0a0a',
-  paper: '#ffffff',
+  // Soft cream field: the navy W and the gold handshake read clearly against it,
+  // and the black ring still frames the badge on white or on a dark icon.
+  paper: '#FFF8E1',
   navy: '#001A4D',
-  // The mark is 3:2. 392 wide (down from the full circle width) makes the W
-  // slightly smaller so it fits inside the ring, and y=88 lifts the handshake
-  // into the middle section of the W rather than the lower half.
-  markW: 392,
-  markH: 261.3,
-  markX: 60,
-  markY: 88,
-  wordY: 432,
-  wordSize: 40,
-  wordSpacing: 1.2
+  // The mark is 3:2. 372 wide (slightly smaller than the previous 392) balances
+  // the W against the wordmark, x=70 centres it exactly, and y=96 lifts the
+  // handshake into the middle section of the W rather than the lower half.
+  markW: 372,
+  markH: 248,
+  markX: 70,
+  markY: 96,
+  wordY: 434,
+  wordSize: 42,
+  wordSpacing: 1.4
 };
 
 function badgeSvg(href = 'mark.png') {

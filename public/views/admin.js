@@ -22,6 +22,15 @@ function shell(path, title, subtitle, body) {
 
 async function overview(ctx) {
   const { counts, commission, commission_summary: commissionSummary } = await api.get('/admin/overview');
+  // Platform-wide booking switch: always visible here and never disabled by its
+  // own setting, so an authorised admin can always switch it back.
+  let bookingMode = 'book_car';
+  try {
+    const modeRes = await api.get('/owner/booking-mode');
+    bookingMode = modeRes.mode === 'special_services' ? 'special_services' : 'book_car';
+  } catch {
+    /* keep the default label if the switch cannot be read */
+  }
   const body = `
     ${statCards([
       ['Workers', counts.workers],
@@ -51,9 +60,35 @@ async function overview(ctx) {
         <p class="sig-hint">${commissionSummary && commissionSummary.count ? `${commissionSummary.count} recorded document${commissionSummary.count === 1 ? '' : 's'} in the commission record.` : 'No commission recorded yet.'} Applied to every new agreement and invoice; shown only in the invoice history.</p>
         <a class="btn btn-ghost btn-sm" href="#/admin/commission">Open commission dashboard</a>
       </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">Booking button</h3>
+      <p class="muted" style="margin:0 0 12px">Platform-wide switch. It stays available here and in the Owner panel and applies to the Business and Worker panels at once. Stored bookings are never deleted by it.</p>
+      <p style="margin:0 0 12px">Current state: <strong>${bookingMode === 'special_services' ? 'Special Feature' : 'Book a Car'}</strong></p>
+      <button type="button" class="btn btn-navy" id="admin-booking-toggle">${bookingMode === 'special_services' ? 'Switch to Book a Car' : 'Switch to Special Feature'}</button>
     </div>`;
 
-  return { title: 'Admin overview', html: shell('/admin', 'Admin overview', 'Platform administration', body) };
+  return {
+    title: 'Admin overview',
+    html: shell('/admin', 'Admin overview', 'Platform administration', body),
+    mount() {
+      const toggle = document.getElementById('admin-booking-toggle');
+      if (!toggle) return;
+      toggle.addEventListener('click', async () => {
+        const next = bookingMode === 'special_services' ? 'book_car' : 'special_services';
+        busy(toggle, true, 'Saving…');
+        try {
+          const result = await api.patch('/owner/booking-mode', { mode: next });
+          if (ctx.meta) ctx.meta.booking_mode = result.mode;
+          toast(result.message || 'Setting saved.', 'ok');
+          await ctx.refresh();
+        } catch (error) {
+          toast(error.message, 'error');
+          busy(toggle, false);
+        }
+      });
+    }
+  };
 }
 
 // Admin can correct any worker or business profile, and issue a reset link.
