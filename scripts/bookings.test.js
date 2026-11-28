@@ -1039,6 +1039,36 @@ try {
     assert.notEqual(released.status, 409, 'Book a Car works again after switching back');
   });
 
+  await step('the owner can close and reopen ride booking on its own', async () => {
+    // Closing ride booking is a separate setting from the two booking button
+    // modes, so it must be refused for a business and allowed for the owner.
+    const byBusiness = await business.patch('/api/ride-booking/settings', { enabled: false });
+    assert.equal(byBusiness.status, 403, 'a business cannot close ride booking');
+
+    const closed = await owner.patch('/api/ride-booking/settings', { enabled: false });
+    assert.equal(closed.status, 200, closed.text);
+    assert.equal(closed.json.enabled, false);
+    const metaClosed = await anon.get('/api/meta');
+    assert.equal(metaClosed.json.ride_booking_open, false, 'every panel reads the closed state');
+    const publicClosed = await anon.get('/api/ride-bookings/open');
+    assert.equal(publicClosed.json.open, false, 'the public form is closed');
+    const refused = await anon.post('/api/ride-bookings', {
+      category: 'Go',
+      details: 'ride booking is closed'
+    });
+    assert.equal(refused.status, 503, refused.text);
+    assert.equal(refused.json.error, 'ride_booking_disabled');
+
+    // Reopening restores the public form; business bookings were never touched.
+    const reopened = await owner.patch('/api/ride-booking/settings', { enabled: true });
+    assert.equal(reopened.status, 200, reopened.text);
+    assert.equal(reopened.json.enabled, true);
+    const metaOpen = await anon.get('/api/meta');
+    assert.equal(metaOpen.json.ride_booking_open, true, 'the panels read the open state');
+    const publicOpen = await anon.get('/api/ride-bookings/open');
+    assert.equal(publicOpen.json.open, true, 'the public form accepts requests again');
+  });
+
   await step('only the owner can delete an old booking, and it is logged', async () => {
     const archive = await owner.get('/api/owner/bookings/archive');
     assert.equal(archive.status, 200, archive.text);
