@@ -333,6 +333,15 @@ try {
     // vehicle_category (the customer view renames it to category).
     assert.equal(found.vehicle_category, 'VIP');
 
+    // The feed the bell polls must carry this booking with its own id, so the
+    // driver hears one bell for it and never a second one for the same ride.
+    const feed = await worker.get('/api/notifications?limit=40');
+    assert.equal(feed.status, 200, feed.text);
+    const alert = feed.json.notifications.find((row) => row.booking_id === bookingId);
+    assert.ok(alert, 'the new ride booking must reach the worker notification feed');
+    assert.match(alert.title, /new booking request/i);
+    assert.equal(alert.kind, 'booking');
+
     // The driver answers with the two things the offer form asks for.
     const offer = await worker.post(`/api/bookings/${bookingId}/offers`, {
       vehicle_name: 'GMC Yukon',
