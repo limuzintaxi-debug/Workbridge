@@ -104,7 +104,11 @@ const SQUARE_ICONS = [
   { file: 'icon-maskable-512.png', size: 512, scale: 0.8, background: '#0a0a0a' }
 ];
 
-const { chromium } = await import(PLAYWRIGHT);
+const playwright = await import(PLAYWRIGHT);
+const chromium = playwright.chromium || (playwright.default && playwright.default.chromium);
+if (!chromium) {
+  throw new Error(`Playwright did not expose chromium from ${PLAYWRIGHT}`);
+}
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 512, height: 512 }, deviceScaleFactor: 1 });
 
