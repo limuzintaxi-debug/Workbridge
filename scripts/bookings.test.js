@@ -979,6 +979,78 @@ try {
     assert.ok(!driverCard.includes('progress('), 'the driver card does not repeat the stage list');
   });
 
+  await step('only the owner controls the booking button mode', async () => {
+    // Admins and businesses never reach the switch, whatever they send.
+    const byBusiness = await business.patch('/api/owner/booking-mode', {
+      mode: 'special_services'
+    });
+    assert.equal(byBusiness.status, 403, 'a business cannot change the booking button');
+    const byAdmin = await globalAdmin.patch('/api/owner/booking-mode', {
+      mode: 'special_services'
+    });
+    assert.equal(byAdmin.status, 403, 'an admin cannot change the booking button');
+
+    // Exactly two modes exist; anything else is refused rather than invented.
+    const invented = await owner.patch('/api/owner/booking-mode', { mode: 'premium' });
+    assert.equal(invented.status, 400, 'a third mode is refused');
+    assert.equal(invented.json.error, 'invalid_mode');
+
+    const special = await owner.patch('/api/owner/booking-mode', { mode: 'special_services' });
+    assert.equal(special.status, 200, special.text);
+    assert.equal(special.json.mode, 'special_services');
+    const metaSpecial = await anon.get('/api/meta');
+    assert.equal(metaSpecial.json.booking_mode, 'special_services', 'the panels read the new mode');
+
+    // New car bookings are blocked on the server, even through direct API calls.
+    const blocked = await business.post('/api/bookings', {});
+    assert.equal(blocked.status, 409, blocked.text);
+    assert.equal(blocked.json.error, 'booking_disabled');
+    const closedRide = await anon.post('/api/ride-bookings', { category: 'Go', details: 'test' });
+    assert.equal(closedRide.status, 503, 'the public ride booking form is closed too');
+
+    // Stored history survives the switch untouched.
+    const history = await business.get('/api/bookings/mine');
+    assert.equal(history.status, 200);
+    assert.ok(history.json.bookings.length > 0, 'past bookings survive Special Services');
+
+    const back = await owner.patch('/api/owner/booking-mode', { mode: 'book_car' });
+    assert.equal(back.status, 200, back.text);
+    assert.equal(back.json.mode, 'book_car');
+    const metaBack = await anon.get('/api/meta');
+    assert.equal(metaBack.json.booking_mode, 'book_car');
+    // Creation is released again: {} now fails validation, not the mode gate.
+    const released = await business.post('/api/bookings', {});
+    assert.notEqual(released.status, 409, 'Book a Car works again after switching back');
+  });
+
+  await step('only the owner can delete an old booking, and it is logged', async () => {
+    const archive = await owner.get('/api/owner/bookings/archive');
+    assert.equal(archive.status, 200, archive.text);
+    assert.ok(
+      archive.json.bookings.some((row) => row.id === bookingId),
+      'old bookings are listed for the owner'
+    );
+
+    const byAdmin = await globalAdmin.call('DELETE', `/api/owner/bookings/${bookingId}`);
+    assert.equal(byAdmin.status, 403, 'an admin must never delete a booking');
+    const byBusiness = await business.call('DELETE', `/api/owner/bookings/${bookingId}`);
+    assert.equal(byBusiness.status, 403, 'a business must never delete a booking');
+
+    const removed = await owner.call('DELETE', `/api/owner/bookings/${bookingId}`);
+    assert.equal(removed.status, 200, removed.text);
+    assert.equal(removed.json.deleted, bookingId);
+
+    const after = await owner.get('/api/owner/bookings/archive');
+    assert.ok(!after.json.bookings.some((row) => row.id === bookingId), 'the booking is gone');
+    const entry = after.json.audit.find((row) => row.action === 'booking_deleted');
+    assert.ok(entry, 'the deletion is recorded in the audit log');
+    assert.equal(entry.booking_id, bookingId);
+    assert.equal(entry.by, ownerId);
+
+    const again = await owner.call('DELETE', `/api/owner/bookings/${bookingId}`);
+    assert.equal(again.status, 404, 'deleting the same booking twice is refused');
+  });
+
   console.log(`\n${passed} passed\n`);
 } catch (error) {
   console.error(error);
