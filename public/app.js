@@ -224,6 +224,7 @@ async function route(path, parts, query) {
   if (path === '/admin/drivers') return guard('admin', ctx) || bookings.adminDriversView(ctx);
   if (path === '/admin/bookings') return guard('admin', ctx) || bookings.adminBookingsView(ctx);
   if (path === '/owner/platform') return guard('owner', ctx) || bookings.ownerPlatformView(ctx);
+  if (path === '/owner/booking-button') return guard('owner', ctx) || owner.bookingButtonView(ctx);
   if (path === '/agreement/new') {
     return guardAny(['worker', 'business', 'admin'], ctx) || openAgreementView(ctx);
   }
