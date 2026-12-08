@@ -11,7 +11,7 @@
  */
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { data, persist, nextCounter, saveSettings } from './store.js';
+import { data, persist, flushNow, nextCounter, saveSettings } from './store.js';
 import { hashPassword, requireRole } from './security.js';
 import { adminScope, inScope, filterByScope, isOwner, normalizeScope } from './scope.js';
 import { isValidCurrency } from './currency.js';
@@ -612,10 +612,10 @@ router.post('/mall/shops', requireRole('worker', 'business', 'admin'), (req, res
   res.status(201).json({ shop });
 });
 
-router.patch('/mall/shops/:id', requireRole('worker', 'business', 'admin'), (req, res) => {
+router.patch('/mall/shops/:id', requireRole('worker', 'business', 'admin', 'owner'), (req, res) => {
   const shop = data().mallShops.find((s) => s.id === req.params.id);
   if (!shop) return fail(res, 404, 'not_found', 'Shop not found.');
-  const isModerator = req.user.role === 'admin' && inScope(req.user, shop);
+  const isModerator = isOwner(req.user) || (req.user.role === 'admin' && inScope(req.user, shop));
   if (shop.owner_id !== req.user.id && !isModerator) {
     return fail(res, 403, 'forbidden', 'You can only edit your own shop.');
   }
@@ -629,13 +629,17 @@ router.patch('/mall/shops/:id', requireRole('worker', 'business', 'admin'), (req
   res.json({ shop });
 });
 
-router.delete('/mall/shops/:id', requireRole('worker', 'business', 'admin'), (req, res) => {
+/**
+ * Only an Admin or the Owner may permanently remove a shop. Shop owners edit
+ * their shop instead (Update Shop); removing it is a moderation action.
+ */
+router.delete('/mall/shops/:id', requireRole('admin', 'owner'), (req, res) => {
   const db = data();
   const shop = db.mallShops.find((s) => s.id === req.params.id);
   if (!shop) return fail(res, 404, 'not_found', 'Shop not found.');
-  const isModerator = req.user.role === 'admin' && inScope(req.user, shop);
-  if (shop.owner_id !== req.user.id && !isModerator) {
-    return fail(res, 403, 'forbidden', 'You can only remove your own shop.');
+  const isModerator = isOwner(req.user) || (req.user.role === 'admin' && inScope(req.user, shop));
+  if (!isModerator) {
+    return fail(res, 403, 'forbidden', 'Only an Admin or the Owner can remove a shop.');
   }
   db.mallShops = db.mallShops.filter((s) => s.id !== shop.id);
   db.mallProducts = db.mallProducts.filter((p) => p.shop_id !== shop.id);
@@ -651,7 +655,7 @@ router.get('/mall/products', (req, res) => {
   res.json({ products: list });
 });
 
-router.post('/mall/products', requireRole('worker', 'business', 'admin'), (req, res) => {
+router.post('/mall/products', requireRole('worker', 'business', 'admin'), async (req, res) => {
   const body = req.body || {};
   const shop = data().mallShops.find((s) => s.id === str(body.shop_id, 60));
   if (!shop) return fail(res, 400, 'invalid_shop', 'Create your shop first.');
@@ -686,7 +690,13 @@ router.post('/mall/products', requireRole('worker', 'business', 'admin'), (req, 
     created_at: nowIso()
   };
   data().mallProducts.unshift(product);
-  persist();
+  // The photo is stored with the row, so a confirmed write is what makes the
+  // image survive a refresh instead of only living in this browser tab.
+  const saved = await flushNow();
+  if (!saved.ok) {
+    data().mallProducts = data().mallProducts.filter((p) => p.id !== product.id);
+    return fail(res, 503, 'storage_failed', 'The product could not be saved. Please try again.');
+  }
   res.status(201).json({ product });
 });
 
