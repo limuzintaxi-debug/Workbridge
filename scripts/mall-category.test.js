@@ -331,4 +331,34 @@ try {
 }
 ok('refreshing a section keeps showing that same category');
 
+/* 10. Open Shop navigation contract ---------------------------------------
+   Every shop link points at #/mall?shop=<id>. A hash link never fires a page
+   load event, so this contract is pinned here instead of with a browser URL
+   assertion that waits for a "load" navigation. */
+
+const navMall = mallPage({ category: 'shops', shops: [shop], products: [product], me });
+assert.ok(
+  navMall.html.includes(`href="#/mall?shop=${shop.id}"`),
+  'My Shop must link to its own shop route'
+);
+assert.equal(
+  mallCategory(new URLSearchParams(`shop=${shop.id}`)),
+  'shop',
+  'the Open Shop link must resolve to the single-shop route'
+);
+const openedShop = mallPage({
+  category: 'shop',
+  shops: [shop],
+  products: [product],
+  shop,
+  me
+});
+assertPresent(
+  openedShop.html,
+  ['Samsung 55 inch TV', 'href="#/mall?tab=shops"'],
+  'the shop page opened from an Open Shop link'
+);
+assertAbsent(openedShop.html, VEHICLE_ONLY, 'the shop page opened from an Open Shop link');
+ok('Open Shop links resolve to the shop route and render that shop only');
+
 console.log(`\nWORKBRIDGE mall category test\n\n  ${passed} checks passed\n`);
