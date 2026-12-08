@@ -68,14 +68,20 @@ const VEHICLE_ONLY = [
   'Toyota Hilux 2019 diesel'
 ];
 
-/** Strings that only ever belong to the Electronic Discount Shop section. */
+/**
+ * Strings that only ever belong to the Electronic Discount Shop section.
+ * A shop owner manages their shop from "My Shop": Open / Update / Add Product.
+ * Removing a shop is an Admin/Owner moderation action, so `data-remove-shop` is
+ * deliberately not part of this list — an owner must never see it.
+ */
 const SHOP_ONLY = [
   'Al Noor Electronics',
   'Samsung 55 inch TV',
-  'Create your shop',
-  'id="shop-form"',
-  'data-remove-shop',
-  'Call shop'
+  'My Shop',
+  'Update Shop',
+  'Add Product',
+  'id="product-form"',
+  'Call Shop'
 ];
 
 function assertAbsent(html, strings, where) {
@@ -142,7 +148,11 @@ const shopsPage = mallPage({
 });
 
 assert.match(shopsPage.title, /Electronic Discount Shop/);
-assertPresent(shopsPage.html, [...SHOP_ONLY, 'DISCOUNT', 'Open shop', '2200'], 'the shop page');
+assertPresent(
+  shopsPage.html,
+  [...SHOP_ONLY, 'DISCOUNT', 'Open Shop', 'Olaya', '1 Product', '2200'],
+  'the shop page'
+);
 assertAbsent(shopsPage.html, VEHICLE_ONLY, 'the shop page');
 assertAbsent(shopsPage.html, ['Book Your Car'], 'the shop page');
 ok('the Electronic Discount Shop page shows shops and products only');
@@ -159,10 +169,58 @@ const shopPage = mallPage({
   meta: { ride_booking_open: true, booking_mode: 'book_car' }
 });
 
-assertPresent(shopPage.html, ['Samsung 55 inch TV', 'id="product-form"', 'href="#/mall?tab=shops"'], 'the shop page');
+assertPresent(
+  shopPage.html,
+  ['Samsung 55 inch TV', 'id="product-form"', 'href="#/mall?tab=shops"', 'Update Shop', 'Add Product'],
+  'the shop page'
+);
 assertAbsent(shopPage.html, VEHICLE_ONLY, 'the shop page');
 assertAbsent(shopPage.html, ['Book Your Car'], 'the shop page');
+assert.ok(
+  !shopPage.html.includes('data-remove-shop'),
+  'a shop owner must never see Remove Shop — Update Shop replaces it'
+);
 ok('a single shop keeps the electronic content and a back link to its category');
+
+/* 4b. Shop management permissions ---------------------------------------- */
+
+const visitor = { id: 'w9', role: 'worker', full_name: 'Visitor Worker', phone: '0500000009' };
+const visitorPage = mallPage({
+  category: 'shop',
+  shops: [shop],
+  products: [product],
+  shop,
+  me: visitor
+});
+assertPresent(visitorPage.html, ['Samsung 55 inch TV', 'Call Shop'], 'a visitor shop page');
+assert.ok(
+  !visitorPage.html.includes('id="product-form"') &&
+    !visitorPage.html.includes('Update Shop') &&
+    !visitorPage.html.includes('data-remove-shop'),
+  'a visitor can browse and call, but cannot edit, add products or remove the shop'
+);
+
+const adminUser = { id: 'a1', role: 'admin', full_name: 'Admin User' };
+const adminPage = mallPage({
+  category: 'shop',
+  shops: [shop],
+  products: [product],
+  shop,
+  me: adminUser
+});
+assertPresent(adminPage.html, ['data-remove-shop'], 'the admin shop page');
+
+const workerMall = mallPage({ category: 'shops', shops: [shop], products: [product], me: visitor });
+assertPresent(
+  workerMall.html,
+  ['Create your shop', 'id="shop-form"', 'Other shops', 'Call Shop'],
+  'the Worker Mall page'
+);
+assert.ok(
+  !workerMall.html.includes('Update Shop') && !workerMall.html.includes('data-remove-shop'),
+  'a worker without a shop only gets the create option'
+);
+ok('shop editing is limited to its owner while only Admin and Owner can remove a shop');
 
 /* 5. A stale shop link returns to the electronics category --------------- */
 
