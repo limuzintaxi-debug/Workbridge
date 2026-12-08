@@ -13,6 +13,7 @@
  */
 import { api } from '../api.js';
 import { esc, toast, busy, readImageFile } from '../ui.js';
+import { shopsPage, shopPage, mountShops } from './mall-shops.js?v=1';
 
 /** Downscale and re-encode a photo so listings stay lightweight. */
 function compress(file, maxSide = 1100, quality = 0.72) {
@@ -295,25 +296,9 @@ export function mallPage({
   }
 
   if (category === 'shops') {
-    const phoneFor = (product) => {
-      const match = shops.find((item) => item.id === product.shop_id);
-      return match ? match.phone || '' : '';
-    };
-    const html = `<div class="container">
-      <div class="section-head">
-        <div>
-          <h1>WORKBRIDGE MALL</h1>
-          <p class="muted" style="margin:0">Electronic shops and their discount products.</p>
-        </div>
-        ${tabBar('shops')}
-      </div>
-      <h2 style="font-size:1.15rem">Electronic Discount Shop</h2>
-      <h3 style="font-size:1rem">Shops</h3>
-      ${shopCards(shops, me, isAdmin)}
-      ${me ? createShopForm(me) : signInPrompt('Sign in as a worker or business to open a shop or publish a product.')}
-      <h3 style="font-size:1rem;margin-top:18px">Products</h3>
-      ${productCards(products, me, isAdmin, phoneFor, { showShop: true })}
-    </div>`;
+    // The shop pages live in mall-shops.js so the Worker and Business panels
+    // render exactly the same My Shop / other shops / product layout.
+    const html = shopsPage({ shops, products, me, isAdmin, tabBar: tabBar('shops') });
     return { title: 'WORKBRIDGE MALL — Electronic Discount Shop', html };
   }
 
@@ -326,18 +311,7 @@ export function mallPage({
     return { title: 'WORKBRIDGE MALL — Electronic Discount Shop', html };
   }
 
-  const myShop = Boolean(me) && shop.owner_id === me.id;
-  const html = `<div class="container">
-    ${backToShops()}
-    <div class="section-head"><div>
-      <h2 style="margin:0;font-size:1.15rem">${esc(shop.name)}</h2>
-      <p class="muted" style="margin:4px 0 0">${esc(shop.name)} • ${esc(shop.phone || 'No phone')} • ${esc(
-        shop.address || 'Address not given'
-      )}</p>
-    </div></div>
-    ${productCards(products, me, isAdmin, () => shop.phone || '')}
-    ${myShop ? addProductForm() : ''}
-  </div>`;
+  const html = shopPage({ shop, shops, products, me, isAdmin });
   return { title: `WORKBRIDGE MALL — ${shop.name}`, html };
 }
 
@@ -407,52 +381,9 @@ export async function mallView(ctx) {
         });
       }
 
-      const shopForm = document.getElementById('shop-form');
-      if (shopForm) {
-        shopForm.addEventListener('submit', async (event) => {
-          event.preventDefault();
-          const submit = shopForm.querySelector('button[type="submit"]');
-          busy(submit, true, 'Creating…');
-          try {
-            const result = await api.post('/mall/shops', {
-              name: shopForm.name.value.trim(),
-              phone: shopForm.phone.value.trim(),
-              address: shopForm.address.value.trim(),
-              description: shopForm.description.value.trim()
-            });
-            toast('Shop created.', 'ok');
-            location.hash = `#/mall?shop=${result.shop.id}`;
-          } catch (error) {
-            toast(error.message, 'error');
-            busy(submit, false);
-          }
-        });
-      }
-
-      const productForm = document.getElementById('product-form');
-      if (productForm) {
-        productForm.addEventListener('submit', async (event) => {
-          event.preventDefault();
-          const submit = productForm.querySelector('button[type="submit"]');
-          busy(submit, true, 'Publishing…');
-          try {
-            const image = await photoFrom(productForm.image);
-            await api.post('/mall/products', {
-              shop_id: shopId,
-              title: productForm.title.value.trim(),
-              details: productForm.details.value.trim(),
-              original_price: Number(productForm.original_price.value || 0),
-              discounted_price: Number(productForm.discounted_price.value || 0),
-              image
-            });
-            toast('Product published.', 'ok');
-            await ctx.refresh();
-          } catch (error) {
-            toast(error.message, 'error');
-            busy(submit, false);
-          }
-        });
-      }
+      // My Shop, the shop/product forms and the photo preview are mounted by
+      // mall-shops.js, shared by the Worker and Business panels.
+      mountShops(ctx, { shopId });
 
       for (const button of document.querySelectorAll('[data-remove-vehicle]')) {
         button.addEventListener('click', async () => {
@@ -467,33 +398,7 @@ export async function mallView(ctx) {
           }
         });
       }
-      for (const button of document.querySelectorAll('[data-remove-product]')) {
-        button.addEventListener('click', async () => {
-          busy(button, true, 'Removing…');
-          try {
-            await api.del(`/mall/products/${button.dataset.removeProduct}`);
-            toast('Product removed.', 'ok');
-            await ctx.refresh();
-          } catch (error) {
-            toast(error.message, 'error');
-            busy(button, false);
-          }
-        });
-      }
-      for (const button of document.querySelectorAll('[data-remove-shop]')) {
-        button.addEventListener('click', async () => {
-          busy(button, true, 'Removing…');
-          try {
-            await api.del(`/mall/shops/${button.dataset.removeShop}`);
-            toast('Shop removed.', 'ok');
-            location.hash = '#/mall?tab=shops';
-            await ctx.refresh();
-          } catch (error) {
-            toast(error.message, 'error');
-            busy(button, false);
-          }
-        });
-      }
+      // Product removal and (admin-only) shop removal are handled in mall-shops.js.
     }
   };
 }
