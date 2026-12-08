@@ -5,6 +5,7 @@ import { panelShell, jobCard, options, institutionsCard, statCards, invoiceList 
 const TABS = [
   ['#/worker', 'Dashboard'],
   ['#/worker/jobs', 'Find Work'],
+  ['#/mall?tab=shops', 'Mall'],
   ['#/worker/applications', 'Applications'],
   ['#/worker/agreements', 'Agreements'],
   ['#/worker/invoices', 'Invoices'],
@@ -46,6 +47,18 @@ async function overview(ctx) {
       ['Agreements', (agrRes.agreements || []).length],
       ['Invoices', (invRes.invoices || []).length]
     ])}
+    <div class="card quick-actions">
+      <h3>Work Booking, Ride Booking &amp; Mall</h3>
+      <div class="btn-row">
+        <a class="btn btn-navy" href="#/worker/jobs">Work Booking — find work</a>
+        ${
+          ctx.meta && ctx.meta.ride_booking_open === false
+            ? ''
+            : '<a class="btn btn-primary" href="#/worker/ride-bookings">Ride Booking</a>'
+        }
+        <a class="btn btn-ghost" href="#/mall?tab=shops">WORKBRIDGE MALL</a>
+      </div>
+    </div>
     <div class="split">
       <div>
         <div class="card">

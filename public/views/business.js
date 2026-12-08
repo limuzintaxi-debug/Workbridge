@@ -17,6 +17,7 @@ function bookCarCta(ctx) {
 const TABS = [
   ['#/business', 'Dashboard'],
   ['#/business/jobs', 'My Listings'],
+  ['#/mall?tab=shops', 'Mall'],
   ['#/business/workers', 'Find Workers'],
   ['#/business/applications', 'Applications'],
   ['#/business/agreements', 'Agreements'],
@@ -53,9 +54,19 @@ async function overview(ctx) {
       ['Awaiting review', pendingApps.length],
       ['Agreements', (agrRes.agreements || []).length]
     ])}
-    <div class="btn-row" style="margin-bottom:12px">
-      <a class="btn btn-navy" href="#/business/jobs/new">Post a work opportunity</a>
-      <a class="btn btn-ghost" href="#/business/workers">Search workers</a>
+    <div class="card quick-actions">
+      <h3>Work Booking, Ride Booking &amp; Mall</h3>
+      <div class="btn-row">
+        <a class="btn btn-navy" href="#/business/jobs/new">Work Booking — post work</a>
+        <a class="btn btn-ghost" href="#/business/jobs">My work listings</a>
+        <a class="btn btn-ghost" href="#/business/workers">Search workers</a>
+        ${
+          ctx.meta && ctx.meta.ride_booking_open !== false && ctx.meta.booking_mode !== 'special_services'
+            ? '<a class="btn btn-primary" href="#/business/bookings">Ride Booking — Book a Car</a>'
+            : ''
+        }
+        <a class="btn btn-ghost" href="#/mall?tab=shops">WORKBRIDGE MALL</a>
+      </div>
     </div>
     <div class="split">
       <div class="card">
