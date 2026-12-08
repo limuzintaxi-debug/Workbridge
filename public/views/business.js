@@ -26,9 +26,7 @@ const TABS = [
 ];
 
 function shell(path, title, subtitle, body, actions = '') {
-  // The Business Panel shows its secondary row directly under the branding and
-  // above the page title, so an internal page opens clean beneath the header.
-  return panelShell({ title, subtitle, tabs: TABS, path, body, actions, tabsFirst: true });
+  return panelShell({ title, subtitle, tabs: TABS, path, body, actions });
 }
 
 async function ownJobs() {
@@ -474,33 +472,6 @@ async function profile(ctx) {
   };
 }
 
-// Profile and Sign Out live inside Settings instead of the navigation row.
-async function settings(ctx) {
-  const profile = ctx.user.profile || {};
-  const body = `
-    <div class="split">
-      <div class="card">
-        <div class="section-head"><h2>Profile</h2><a class="link-quiet" href="#/business/profile">Open profile</a></div>
-        <dl class="kv">
-          <dt>Company</dt><dd>${esc(profile.company_name || '—')}</dd>
-          <dt>Contact</dt><dd>${esc(ctx.user.full_name || '—')}</dd>
-          <dt>Email</dt><dd>${esc(ctx.user.email || '—')}</dd>
-          <dt>Phone</dt><dd>${esc(ctx.user.phone || '—')}</dd>
-        </dl>
-        <div class="btn-row"><a class="btn btn-navy btn-sm" href="#/business/profile">Edit profile</a></div>
-      </div>
-      <div class="card">
-        <h2>Sign Out</h2>
-        <p class="muted">Sign out of this device. Your account, agreements and invoices stay saved.</p>
-        <button type="button" class="btn btn-ghost" data-signout>Sign Out</button>
-      </div>
-    </div>`;
-  return {
-    title: 'Settings',
-    html: shell('/business/settings', 'Settings', 'Profile and sign out for this Business account.', body)
-  };
-}
-
 export async function view(ctx) {
   const section = ctx.parts[1] || 'overview';
   if (section === 'overview') return overview(ctx);
@@ -513,7 +484,6 @@ export async function view(ctx) {
   if (section === 'applications') return applications(ctx);
   if (section === 'agreements') return agreements(ctx);
   if (section === 'invoices') return invoices(ctx);
-  if (section === 'settings') return settings(ctx);
   if (section === 'profile') return profile(ctx);
   return { title: 'Not found', html: shell('/business', 'Not found', '', empty('That page does not exist.')) };
 }

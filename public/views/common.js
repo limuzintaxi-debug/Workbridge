@@ -72,21 +72,16 @@ function shareButton(path) {
   return `<button type="button" class="btn btn-ghost btn-sm" data-share-panel="${panel}" data-share-url="${target}">Share link</button>`;
 }
 
-export function panelShell({ title, subtitle, tabs, path, body, actions, tabsFirst = false }) {
+export function panelShell({ title, subtitle, tabs, path, body, actions }) {
   const share = shareButton(path);
   // Header actions (a panel's primary shortcut) sit on the same row as Share
   // link, so they are reachable without scrolling to the end of the page.
   const headActions = [actions, share].filter(Boolean).join('');
-  const bar = tabs ? tabsBar(tabs, path) : '';
-  // The Business Panel passes tabsFirst so its secondary row sits directly under
-  // the branding, above the page title. Every other panel keeps the title first,
-  // exactly as before.
   return `<div class="container">
-    ${tabsFirst ? bar : ''}
     <div class="section-head"><div><h1>${esc(title)}</h1>${
       subtitle ? `<p class="muted" style="margin:0">${esc(subtitle)}</p>` : ''
     }</div>${headActions ? `<div class="btn-row head-actions">${headActions}</div>` : ''}</div>
-    ${tabsFirst ? '' : bar}
+    ${tabs ? tabsBar(tabs, path) : ''}
     ${body}
   </div>`;
 }

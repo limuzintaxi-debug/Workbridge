@@ -66,35 +66,6 @@ small { color: var(--muted); }
 .topbar nav a.active { background: var(--navy); color: #fff; }
 .topbar .who { font-size: 0.78rem; color: var(--muted); margin-left: 6px; }
 
-/* --------- Business Panel header: title line, then one navigation row ---- */
-.topbar.biz { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 12px; }
-.topbar.biz .biz-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.topbar.biz .biz-label {
-  font-size: 0.66rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
-  color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
-  padding: 2px 8px; white-space: nowrap;
-}
-.topbar.biz .biz-controls { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.topbar.biz .biz-controls .btn-sm { white-space: nowrap; }
-.topbar.biz nav.biz-nav {
-  display: flex; gap: 4px; margin-left: 0; flex-wrap: nowrap;
-  overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
-  padding-bottom: 2px; scrollbar-width: thin;
-}
-.topbar.biz nav.biz-nav a { flex: 0 0 auto; white-space: nowrap; }
-.topbar.biz nav.biz-nav::-webkit-scrollbar { height: 4px; }
-.topbar.biz nav.biz-nav::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
-html[dir="rtl"] .topbar.biz .biz-controls { margin-left: 0; margin-right: auto; }
-@media (max-width: 560px) {
-  .topbar.biz { padding: 7px 10px; gap: 6px; }
-  .topbar.biz .brand img { height: 28px; }
-  .topbar.biz .brand-name { font-size: 0.8rem; }
-  .topbar.biz .biz-controls { gap: 4px; }
-  .topbar.biz .biz-controls .btn-sm { padding: 5px 8px; font-size: 0.72rem; }
-  .topbar.biz nav.biz-nav a { padding: 6px 9px; font-size: 0.78rem; }
-  .topbar.biz .lang-switch button { padding: 3px 6px; }
-}
-
 /* ----------------------------------------------------------------- layout */
 .view { display: block; min-height: 60vh; }
 .container { width: 100%; max-width: 1080px; margin: 0 auto; padding: 18px 14px 56px; }

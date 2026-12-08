@@ -8,7 +8,7 @@ import { bellHtml, initNotifications } from './notify.js?v=28';
 import { initChatPopup } from './chat-popup.js?v=1';
 import * as pub from './views/public.js?v=24';
 import * as worker from './views/worker.js?v=24';
-import * as business from './views/business.js?v=25';
+import * as business from './views/business.js?v=24';
 import * as admin from './views/admin.js?v=23';
 import * as docs from './views/docs.js?v=23';
 import * as account from './views/account.js?v=23';
@@ -36,20 +36,18 @@ const NAV = {
     ['#/worker/ride-bookings', 'Ride Booking'],
     ['#/worker/profile', 'nav.profile']
   ],
-  // The Business Panel header renders this list in the approved order: Settings
-  // first, then the daily actions, then Book a Car. Profile and Sign Out live
-  // inside Settings instead of being separate navigation buttons.
   business: [
-    ['#/business/settings', 'Settings'],
     ['#/business', 'nav.dashboard'],
-    ['#/business/jobs/new', 'Post Work'],
-    ['#/business/workers', 'Workers'],
-    ['#/business/applications', 'Applications'],
-    ['#/agreement/new', 'New Agreements'],
-    ['#/business/invoices', 'nav.invoices'],
+    ['#/business/bookings', 'Book a Car'],
     ['#/business/jobs', 'nav.listings'],
+    ['#/business/jobs/new', 'nav.postWork'],
+    ['#/business/workers', 'nav.workers'],
+    ['#/business/applications', 'nav.applications'],
+    ['#/business/agreements', 'nav.agreements'],
+    ['#/agreement/new', 'New Agreement'],
+    ['#/business/invoices', 'nav.invoices'],
     ['#/mall', 'Mall'],
-    ['#/business/bookings', 'Book a Car']
+    ['#/business/profile', 'nav.profile']
   ],
   admin: [
     ['#/admin', 'nav.overview'],
@@ -118,48 +116,8 @@ const HIDDEN_WHEN_RIDE_CLOSED = new Set([
   '#/business/bookings'
 ]);
 
-// Business Panel header. Line one is the WorkBridge title with a small
-// "Business" label; line two is one navigation row in the approved order with
-// the bell, the language switch and the Share Link control. On an internal page
-// the row collapses (and a Back control appears) so the page itself gets the
-// screen; the page shows the branding with the secondary row underneath.
-function businessHeader(path) {
-  const links = (NAV.business || [])
-    .filter(([href]) => bookingsOn() || !HIDDEN_WHEN_SPECIAL.has(href))
-    .filter(([href]) => rideBookingOpen() || !HIDDEN_WHEN_RIDE_CLOSED.has(href));
-  const here = `#${path}`;
-  // The most specific matching link wins, so /business/jobs/new highlights
-  // "Post Work" while /business/jobs and its detail pages highlight "Listings".
-  const activeHref = links
-    .map(([href]) => href)
-    .filter((href) => (href === '#/business' ? here === href : here === href || here.startsWith(`${href}/`)))
-    .sort((a, b) => b.length - a.length)[0];
-  const inner = path !== '/business' && path !== '/business/';
-  return `<div class="biz-head">
-      <a class="brand" href="#/business"><img src="/assets/logo.png?v=4" alt="" width="40" height="40" /><span class="brand-name">Work<span>Bridge</span></span></a>
-      <span class="biz-label">Business</span>
-      <div class="biz-controls">
-        ${bellHtml()}
-        ${langSwitcher()}
-        <button type="button" class="btn btn-ghost btn-sm" data-share-url="#/business/signin">Share Link</button>
-        ${inner ? '<a class="btn btn-ghost btn-sm biz-back" href="#/business">Back</a>' : ''}
-      </div>
-    </div>
-    ${
-      inner
-        ? ''
-        : `<nav class="biz-nav">${links
-            .map(
-              ([href, label]) =>
-                `<a href="${href}" class="${href === activeHref ? 'active' : ''}">${esc(t(label, label))}</a>`
-            )
-            .join('')}</nav>`
-    }`;
-}
-
 function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
-  if (role === 'business') return businessHeader(path);
   const links = role ? NAV[role] || [] : PUBLIC_NAV;
   const active = (href) => (`#${path}` === href || (`#${path}`).startsWith(`${href}/`) ? 'active' : '');
   return `<a class="brand" href="#/"><img src="/assets/logo.png?v=4" alt="" width="40" height="40" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>
@@ -412,11 +370,7 @@ async function render() {
 
     const container = document.getElementById('view');
     container.innerHTML = `${commissionBanner()}${view.html || ''}`;
-    const topbar = document.getElementById('topbar');
-    topbar.innerHTML = topbarHtml(path);
-    // The Business Panel header is its own block: a title line and one
-    // navigation row that collapses on an internal page.
-    topbar.className = state.user && state.user.role === 'business' ? 'topbar biz' : 'topbar';
+    document.getElementById('topbar').innerHTML = topbarHtml(path);
     initNotifications();
     initChatPopup(state.user);
     // A booking that becomes available or is assigned must reach the driver's own
