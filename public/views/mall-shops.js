@@ -1,0 +1,650 @@
+/**
+ * WORKBRIDGE MALL — the Electronic Discount Shop side of the Mall.
+ *
+ * This module renders the shop pages only. The Vehicle section keeps its own
+ * module and markup, so the two categories can never mix.
+ *
+ * Layout rules that matter here:
+ *   - The owner's own shop is shown once, in "My Shop", with Open / Update /
+ *     Add Product actions.
+ *   - Every other shop is listed separately and can only be browsed.
+ *   - Removing a shop is an Admin/Owner action; owners edit their shop instead.
+ *     The server enforces that too (DELETE /mall/shops/:id).
+ *   - Product photos are chosen from the device, previewed, then stored with
+ *     the product row so they survive a refresh.
+ */
+import { api } from '../api.js';
+import { esc, toast, busy } from '../ui.js';
+
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+const MAX_SIDE = 1200;
+const JPEG_QUALITY = 0.82;
+
+/* ------------------------------------------------------------------ helpers */
+
+function currencyOf(product) {
+  return product.currency || '';
+}
+
+function numberText(value) {
+  // Keep the stored number exactly as it is: the existing price logic and the
+  // existing tests both depend on the raw value, not a localised format.
+  return String(value);
+}
+
+function productCount(shop) {
+  const count = Number(shop && shop.product_count) || 0;
+  return `${count} Product${count === 1 ? '' : 's'}`;
+}
+
+function homeHref(me) {
+  if (!me) return '#/';
+  if (me.role === 'owner') return '#/owner';
+  if (me.role === 'admin') return '#/admin';
+  if (me.role === 'business') return '#/business';
+  if (me.role === 'worker') return '#/worker';
+  return '#/';
+}
+
+export function signInPrompt(text) {
+  return `<div class="card signin-prompt"><p class="muted" style="margin:0">${esc(
+    text
+  )}</p><div class="btn-row"><a class="btn btn-navy btn-sm" href="#/worker/signin">Worker sign in</a><a class="btn btn-ghost btn-sm" href="#/business/signin">Business sign in</a></div></div>`;
+}
+
+/** Original price struck through, current price highlighted. */
+export function priceBlock(product) {
+  const currency = currencyOf(product);
+  const original = Number(product.original_price) || 0;
+  const current = Number(product.discounted_price) || 0;
+  const isDiscount = Boolean(product.discount) && current > 0 && original > current;
+
+  if (isDiscount) {
+    return `<p class="price-block" data-price="discount">
+      <span class="price-old" aria-label="Original price">${esc(numberText(original))} ${esc(
+        currency
+      )}</span>
+      <span class="price-now" aria-label="Current price">${esc(numberText(current))} ${esc(
+        currency
+      )}</span>
+    </p>`;
+  }
+  if (current > 0) {
+    return `<p class="price-block"><span class="price-now">${esc(numberText(current))} ${esc(
+      currency
+    )}</span></p>`;
+  }
+  if (original > 0) {
+    return `<p class="price-block"><span class="price-now">${esc(numberText(original))} ${esc(
+      currency
+    )}</span></p>`;
+  }
+  return '<p class="price-block"><span class="muted">Price on request</span></p>';
+}
+
+/** One product card: photo, name, DISCOUNT label, prices, shop actions. */
+export function productCard(product, { me = null, isAdmin = false, phone = '', showShop = false } = {}) {
+  const isMine = Boolean(me) && (product.owner_id === me.id || isAdmin);
+  const callable = String(phone || '').trim();
+  return `<article class="product-card" data-product="${esc(product.id)}">
+    <div class="product-media">
+      ${
+        product.image
+          ? `<img src="${esc(product.image)}" alt="${esc(product.title || 'Product')}" loading="lazy" />`
+          : '<div class="product-media-empty">No photo</div>'
+      }
+      ${product.discount ? '<span class="discount-badge">DISCOUNT</span>' : ''}
+    </div>
+    <div class="product-body">
+      <h3 class="product-title">${esc(product.title || 'Product')}</h3>
+      ${
+        showShop && product.shop_name
+          ? `<p class="product-shop muted">${esc(product.shop_name)}</p>`
+          : ''
+      }
+      ${product.details ? `<p class="product-details">${esc(product.details)}</p>` : ''}
+      ${priceBlock(product)}
+      <div class="btn-row product-actions">
+        ${
+          callable
+            ? `<a class="btn btn-navy btn-sm" href="tel:${esc(callable)}">Call Shop</a>`
+            : ''
+        }
+        ${
+          product.shop_id
+            ? `<a class="btn btn-ghost btn-sm" href="#/mall?shop=${esc(product.shop_id)}">Open Shop</a>`
+            : ''
+        }
+        ${
+          isMine
+            ? `<button type="button" class="btn btn-ghost btn-sm" data-remove-product="${esc(
+                product.id
+              )}">Remove</button>`
+            : ''
+        }
+      </div>
+    </div>
+  </article>`;
+}
+
+export function productGrid(products, options = {}) {
+  if (!products.length) {
+    return `<div class="empty">${
+      options.showShop ? 'No products listed yet.' : 'No products in this shop yet.'
+    }</div>`;
+  }
+  return `<div class="product-grid">${products
+    .map((product) => productCard(product, options))
+    .join('')}</div>`;
+}
+
+/** Side navigation of every available shop (chips on small screens). */
+export function shopNav(shops, activeId = null) {
+  const item = (shop) => `<a class="shop-nav-item${
+    shop.id === activeId ? ' is-active' : ''
+  }" href="#/mall?shop=${esc(shop.id)}"${
+    shop.id === activeId ? ' aria-current="page"' : ''
+  }>
+      <span class="shop-nav-name">${esc(shop.name)}</span>
+      <span class="shop-nav-count">${Number(shop.product_count) || 0}</span>
+    </a>`;
+  return `<nav class="shop-nav" aria-label="Shops">
+    <a class="shop-nav-item${activeId ? '' : ' is-active'}" href="#/mall?tab=shops">All shops</a>
+    ${shops.map(item).join('')}
+  </nav>`;
+}
+
+/* -------------------------------------------------------------------- forms */
+
+export function createShopForm(me) {
+  return `<form id="shop-form" class="card shop-form">
+    <h3 style="margin-top:0">Create your shop</h3>
+    <div class="field"><label for="shop-name">Shop name</label><input id="shop-name" name="name" required /></div>
+    <div class="field"><label for="shop-phone">Phone number</label><input id="shop-phone" name="phone" inputmode="tel" value="${esc(
+      (me && me.phone) || ''
+    )}" /></div>
+    <div class="field"><label for="shop-address">Short address</label><input id="shop-address" name="address" placeholder="e.g. Riyadh Gallery" /></div>
+    <div class="field"><label for="shop-description">Short description (optional)</label><input id="shop-description" name="description" /></div>
+    <button type="submit" class="btn btn-navy">Create shop</button>
+  </form>`;
+}
+
+export function updateShopForm(shop) {
+  return `<form id="shop-edit-form" class="card shop-form" data-shop-id="${esc(shop.id)}">
+    <h3 style="margin-top:0">Update shop</h3>
+    <div class="field"><label for="shop-edit-name">Shop name</label><input id="shop-edit-name" name="name" value="${esc(
+      shop.name || ''
+    )}" required /></div>
+    <div class="field"><label for="shop-edit-phone">Phone number</label><input id="shop-edit-phone" name="phone" inputmode="tel" value="${esc(
+      shop.phone || ''
+    )}" /></div>
+    <div class="field"><label for="shop-edit-address">Short address</label><input id="shop-edit-address" name="address" value="${esc(
+      shop.address || ''
+    )}" /></div>
+    <div class="field"><label for="shop-edit-description">Short description</label><input id="shop-edit-description" name="description" value="${esc(
+      shop.description || ''
+    )}" /></div>
+    <div class="btn-row">
+      <button type="submit" class="btn btn-navy">Save changes</button>
+      <button type="button" class="btn btn-ghost" data-cancel-shop-edit>Cancel</button>
+    </div>
+  </form>`;
+}
+
+export function addProductForm(shopId) {
+  return `<form id="product-form" class="card shop-form" data-shop-id="${esc(shopId)}">
+    <h3 style="margin-top:0">Add a product</h3>
+    <div class="field"><label for="product-title">Product name</label><input id="product-title" name="title" required /></div>
+    <div class="field">
+      <label for="product-details">Product description</label>
+      <textarea id="product-details" name="details" rows="3" required placeholder="Describe the product."></textarea>
+    </div>
+    <div class="field">
+      <label for="product-photo">Product image</label>
+      <input id="product-photo" name="image" type="file" accept="image/*" class="file-input" />
+      <p class="muted file-hint">Choose a photo from your device gallery or camera.</p>
+      <div class="image-preview" id="product-preview" hidden><img alt="Selected product image preview" /></div>
+    </div>
+    <div class="split">
+      <div class="field"><label for="product-original">Original price</label><input id="product-original" name="original_price" type="number" min="0" step="0.01" /></div>
+      <div class="field"><label for="product-discount">Discount (%)</label><input id="product-discount" name="discount_percent" type="number" min="0" max="100" step="1" /></div>
+      <div class="field"><label for="product-discounted">Available / current discounted price</label><input id="product-discounted" name="discounted_price" type="number" min="0" step="0.01" /></div>
+    </div>
+    <p class="muted" id="product-price-hint" hidden></p>
+    <div class="btn-row">
+      <button type="submit" class="btn btn-navy">Add product</button>
+      <button type="button" class="btn btn-ghost" data-cancel-product>Cancel</button>
+    </div>
+  </form>`;
+}
+
+/* ------------------------------------------------------------------- cards */
+
+/** The owner's own shop: name, location, product count and the three actions. */
+export function myShopCard(shop) {
+  return `<article class="card my-shop" id="my-shop" data-shop="${esc(shop.id)}">
+    <div class="shop-head">
+      <div>
+        <h3 class="shop-name">${esc(shop.name)}</h3>
+        <p class="muted shop-meta">${esc(shop.address || 'Location not given')}</p>
+        <p class="muted shop-meta">${productCount(shop)}</p>
+      </div>
+      <span class="pill ok">My Shop</span>
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-navy btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>
+      <button type="button" class="btn btn-ghost btn-sm" data-edit-shop="${esc(
+        shop.id
+      )}">Update Shop</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-add-product="${esc(
+        shop.id
+      )}">Add Product</button>
+    </div>
+    <div class="shop-slot" data-shop-edit-slot hidden>${updateShopForm(shop)}</div>
+    <div class="shop-slot" data-product-slot hidden>${addProductForm(shop.id)}</div>
+  </article>`;
+}
+
+/** Another owner's shop — browse and call only. */
+export function shopCard(shop, { me = null, isAdmin = false } = {}) {
+  const canDelete = isAdmin || (me && me.role === 'owner');
+  return `<article class="card shop-card" data-shop="${esc(shop.id)}">
+    <div class="shop-head">
+      <div>
+        <h3 class="shop-name"><a href="#/mall?shop=${esc(shop.id)}">${esc(shop.name)}</a></h3>
+        <p class="muted shop-meta">${esc(shop.address || 'Location not given')}</p>
+        <p class="muted shop-meta">${productCount(shop)}</p>
+      </div>
+    </div>
+    <div class="btn-row">
+      ${
+        shop.phone
+          ? `<a class="btn btn-navy btn-sm" href="tel:${esc(shop.phone)}">Call Shop</a>`
+          : ''
+      }
+      <a class="btn btn-ghost btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>
+      ${
+        canDelete
+          ? `<button type="button" class="btn btn-danger btn-sm" data-remove-shop="${esc(
+              shop.id
+            )}">Remove Shop</button>`
+          : ''
+      }
+    </div>
+  </article>`;
+}
+
+/* ------------------------------------------------------------------- pages */
+
+export function shopsPage({ shops = [], products = [], me = null, isAdmin = false, tabBar = '' } = {}) {
+  const myShop = me ? shops.find((shop) => shop.owner_id === me.id) || null : null;
+  const otherShops = myShop ? shops.filter((shop) => shop.id !== myShop.id) : shops;
+  const phoneFor = (product) => {
+    const match = shops.find((item) => item.id === product.shop_id);
+    return match ? match.phone || '' : '';
+  };
+
+  const myShopSection = myShop
+    ? `<section class="mall-section" aria-label="My Shop">
+        <h2 class="mall-h2">My Shop</h2>
+        ${myShopCard(myShop)}
+      </section>`
+    : `<section class="mall-section" aria-label="My Shop">
+        <h2 class="mall-h2">My Shop</h2>
+        ${
+          me
+            ? createShopForm(me)
+            : signInPrompt('Sign in as a worker or business to open a shop or publish a product.')
+        }
+      </section>`;
+
+  return `<div class="container">
+    <div class="section-head">
+      <div>
+        <h1>WORKBRIDGE MALL</h1>
+        <p class="muted" style="margin:0">Electronic shops and their discount products.</p>
+      </div>
+      ${tabBar}
+    </div>
+    <div class="mall-layout">
+      <aside class="mall-side">${shopNav(shops, null)}</aside>
+      <div class="mall-main">
+        ${myShopSection}
+        <section class="mall-section" aria-label="Other shops">
+          <h2 class="mall-h2">Other shops</h2>
+          ${
+            otherShops.length
+              ? `<div class="shop-grid">${otherShops
+                  .map((shop) => shopCard(shop, { me, isAdmin }))
+                  .join('')}</div>`
+              : '<div class="empty">No other shops yet.</div>'
+          }
+        </section>
+        <section class="mall-section" aria-label="Discount products">
+          <h2 class="mall-h2">Discount products</h2>
+          ${productGrid(products, { me, isAdmin, phone: phoneFor, showShop: true })}
+        </section>
+      </div>
+    </div>
+  </div>`;
+}
+
+export function shopPage({ shop, shops = [], products = [], me = null, isAdmin = false } = {}) {
+  const isMine = Boolean(me) && shop.owner_id === me.id;
+  const canDelete = isAdmin || (me && me.role === 'owner');
+  const phone = shop.phone || '';
+
+  return `<div class="container">
+    <div class="btn-row page-nav">
+      <a class="btn btn-ghost btn-sm" href="#/mall?tab=shops">← Electronic Discount Shop</a>
+      <a class="btn btn-ghost btn-sm" href="${homeHref(me)}">Home</a>
+    </div>
+    <div class="mall-layout">
+      <aside class="mall-side">${shopNav(shops, shop.id)}</aside>
+      <div class="mall-main">
+        <div class="card shop-head-card">
+          <div class="shop-head">
+            <div>
+              <h2 class="shop-name">${esc(shop.name)}</h2>
+              <p class="muted shop-meta">${esc(shop.address || 'Location not given')}</p>
+              <p class="muted shop-meta">${productCount(shop)}</p>
+            </div>
+            ${isMine ? '<span class="pill ok">My Shop</span>' : ''}
+          </div>
+          <div class="btn-row">
+            ${
+              phone
+                ? `<a class="btn btn-navy btn-sm" href="tel:${esc(phone)}">Call Shop</a>`
+                : ''
+            }
+            ${
+              isMine
+                ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-shop="${esc(
+                    shop.id
+                  )}">Update Shop</button>
+                   <button type="button" class="btn btn-ghost btn-sm" data-add-product="${esc(
+                     shop.id
+                   )}">Add Product</button>`
+                : ''
+            }
+            ${
+              canDelete
+                ? `<button type="button" class="btn btn-danger btn-sm" data-remove-shop="${esc(
+                    shop.id
+                  )}">Remove Shop</button>`
+                : ''
+            }
+          </div>
+          ${
+            isMine
+              ? `<div class="shop-slot" data-shop-edit-slot hidden>${updateShopForm(shop)}</div>
+                 <div class="shop-slot" data-product-slot hidden>${addProductForm(shop.id)}</div>`
+              : ''
+          }
+        </div>
+        ${productGrid(products, {
+          me,
+          isAdmin,
+          phone: () => phone,
+          showShop: false
+        })}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* -------------------------------------------------------------- image input */
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('read_failed'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('decode_failed'));
+    image.src = dataUrl;
+  });
+}
+
+/**
+ * Turn a chosen device photo into a small JPEG data URL.
+ *
+ * Android photos are often much larger than the API accepts, so they are
+ * scaled down here. A file the browser cannot decode (for example HEIC on
+ * desktop) produces a clear message instead of a silent failure.
+ */
+export async function prepareImage(file) {
+  if (!file) return null;
+  const type = String(file.type || '');
+  if (type && !/^image\//i.test(type)) {
+    throw new Error('Please choose an image file (JPG, PNG or WebP).');
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('That image is too large. Please choose one under 12 MB.');
+  }
+  const dataUrl = await readAsDataUrl(file);
+  let image;
+  try {
+    image = await loadImage(dataUrl);
+  } catch {
+    throw new Error('That image could not be read. Please choose a JPG or PNG photo.');
+  }
+  const scale = Math.min(1, MAX_SIDE / Math.max(image.width || MAX_SIDE, image.height || MAX_SIDE));
+  const width = Math.max(1, Math.round((image.width || MAX_SIDE) * scale));
+  const height = Math.max(1, Math.round((image.height || MAX_SIDE) * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return dataUrl;
+  context.drawImage(image, 0, 0, width, height);
+  const shrunk = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+  return shrunk.startsWith('data:image/') ? shrunk : dataUrl;
+}
+
+/* ------------------------------------------------------------------- mount */
+
+/** Wire the shop forms. Called from the Mall view's mount(). */
+export function mountShops(ctx, { shopId = null } = {}) {
+  const showSlot = (slot, visible) => {
+    if (slot) slot.hidden = !visible;
+  };
+
+  for (const button of document.querySelectorAll('[data-edit-shop]')) {
+    button.addEventListener('click', () => {
+      const card = button.closest('.my-shop, .shop-head-card') || document;
+      showSlot(card.querySelector('[data-shop-edit-slot]'), true);
+      showSlot(card.querySelector('[data-product-slot]'), false);
+    });
+  }
+
+  for (const button of document.querySelectorAll('[data-add-product]')) {
+    button.addEventListener('click', () => {
+      const card = button.closest('.my-shop, .shop-head-card') || document;
+      showSlot(card.querySelector('[data-product-slot]'), true);
+      showSlot(card.querySelector('[data-shop-edit-slot]'), false);
+      const form = card.querySelector('#product-form');
+      if (form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
+  for (const button of document.querySelectorAll('[data-cancel-shop-edit]')) {
+    button.addEventListener('click', () => {
+      const slot = button.closest('[data-shop-edit-slot]');
+      showSlot(slot, false);
+    });
+  }
+
+  for (const button of document.querySelectorAll('[data-cancel-product]')) {
+    button.addEventListener('click', () => {
+      const slot = button.closest('[data-product-slot]');
+      showSlot(slot, false);
+    });
+  }
+
+  const shopForm = document.getElementById('shop-form');
+  if (shopForm) {
+    shopForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = shopForm.querySelector('button[type="submit"]');
+      busy(submit, true, 'Creating…');
+      try {
+        const result = await api.post('/mall/shops', {
+          name: shopForm.name.value.trim(),
+          phone: shopForm.phone.value.trim(),
+          address: shopForm.address.value.trim(),
+          description: shopForm.description.value.trim()
+        });
+        toast('Shop created.', 'ok');
+        location.hash = `#/mall?shop=${result.shop.id}`;
+      } catch (error) {
+        toast(error.message, 'error');
+        busy(submit, false);
+      }
+    });
+  }
+
+  const shopEdit = document.getElementById('shop-edit-form');
+  if (shopEdit) {
+    shopEdit.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = shopEdit.querySelector('button[type="submit"]');
+      busy(submit, true, 'Saving…');
+      try {
+        await api.patch(`/mall/shops/${shopEdit.dataset.shopId}`, {
+          name: shopEdit.name.value.trim(),
+          phone: shopEdit.phone.value.trim(),
+          address: shopEdit.address.value.trim(),
+          description: shopEdit.description.value.trim()
+        });
+        toast('Shop updated.', 'ok');
+        await ctx.refresh();
+      } catch (error) {
+        toast(error.message, 'error');
+        busy(submit, false);
+      }
+    });
+  }
+
+  const productForm = document.getElementById('product-form');
+  if (productForm) {
+    // Choosing a file must show the photo before anything is saved.
+    const photoInput = productForm.querySelector('input[type="file"]');
+    const preview = productForm.querySelector('#product-preview');
+    let pendingImage = null;
+
+    if (photoInput) {
+      photoInput.addEventListener('change', async () => {
+        const file = photoInput.files && photoInput.files[0];
+        pendingImage = null;
+        if (preview) {
+          preview.hidden = true;
+          const img = preview.querySelector('img');
+          if (img) img.removeAttribute('src');
+        }
+        if (!file) return;
+        try {
+          pendingImage = await prepareImage(file);
+          const img = preview && preview.querySelector('img');
+          if (img && pendingImage) {
+            img.src = pendingImage;
+            preview.hidden = false;
+          }
+          toast('Image ready.', 'ok');
+        } catch (error) {
+          photoInput.value = '';
+          toast(error.message, 'error');
+        }
+      });
+    }
+
+    // Discount % and the discounted price stay in step, in both directions.
+    const original = productForm.querySelector('#product-original');
+    const percent = productForm.querySelector('#product-discount');
+    const discounted = productForm.querySelector('#product-discounted');
+    const hint = productForm.querySelector('#product-price-hint');
+    const round2 = (value) => Math.round(value * 100) / 100;
+
+    const applyPercent = () => {
+      const base = Number(original && original.value) || 0;
+      const pct = Math.max(0, Math.min(100, Number(percent && percent.value) || 0));
+      if (!base || !pct) {
+        if (hint) hint.hidden = true;
+        return;
+      }
+      const price = round2(base * (1 - pct / 100));
+      if (discounted) discounted.value = String(price);
+      if (hint) {
+        hint.textContent = `${pct}% off — current price ${price}`;
+        hint.hidden = false;
+      }
+    };
+
+    if (percent) percent.addEventListener('input', applyPercent);
+    if (original) original.addEventListener('input', applyPercent);
+
+    productForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = productForm.querySelector('button[type="submit"]');
+      const targetShop = productForm.dataset.shopId || shopId;
+      if (!targetShop) {
+        toast('Open your shop before adding a product.', 'error');
+        return;
+      }
+      busy(submit, true, 'Publishing…');
+      try {
+        const image = pendingImage || (await prepareImage(photoInput && photoInput.files[0]));
+        await api.post('/mall/products', {
+          shop_id: targetShop,
+          title: productForm.title.value.trim(),
+          details: productForm.details.value.trim(),
+          original_price: Number(productForm.original_price.value || 0),
+          discounted_price: Number(productForm.discounted_price.value || 0),
+          image
+        });
+        toast('Product published.', 'ok');
+        await ctx.refresh();
+      } catch (error) {
+        toast(error.message, 'error');
+        busy(submit, false);
+      }
+    });
+  }
+
+  for (const button of document.querySelectorAll('[data-remove-product]')) {
+    button.addEventListener('click', async () => {
+      busy(button, true, 'Removing…');
+      try {
+        await api.del(`/mall/products/${button.dataset.removeProduct}`);
+        toast('Product removed.', 'ok');
+        await ctx.refresh();
+      } catch (error) {
+        toast(error.message, 'error');
+        busy(button, false);
+      }
+    });
+  }
+
+  // Only rendered for an Admin or the Owner, and the API enforces the same rule.
+  for (const button of document.querySelectorAll('[data-remove-shop]')) {
+    button.addEventListener('click', async () => {
+      busy(button, true, 'Removing…');
+      try {
+        await api.del(`/mall/shops/${button.dataset.removeShop}`);
+        toast('Shop removed.', 'ok');
+        location.hash = '#/mall?tab=shops';
+        await ctx.refresh();
+      } catch (error) {
+        toast(error.message, 'error');
+        busy(button, false);
+      }
+    });
+  }
+}
