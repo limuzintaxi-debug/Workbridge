@@ -393,28 +393,46 @@ router.patch('/auth/profile', requireRole('worker', 'business'), async (req, res
 
 /* --------------------------------------------------------------------- jobs */
 
-router.get('/jobs', requireRole('worker', 'business', 'admin'), (req, res) => {
+/**
+ * A vacancy is visible to workers while it is open. Older rows were stored
+ * without a status (or with an equivalent word), so they are treated as open
+ * instead of silently disappearing from the Worker Panel.
+ */
+const OPEN_JOB_STATUS = new Set(['open', 'published', 'active']);
+const HIDDEN_JOB_STATUS = new Set(['removed', 'deleted', 'draft']);
+
+function jobStatus(job) {
+  return String(job.status || '').trim().toLowerCase();
+}
+
+function isOpenJob(job) {
+  const status = jobStatus(job);
+  return status === '' || OPEN_JOB_STATUS.has(status);
+}
+
+/** Missing fields on legacy rows must not break the whole listing. */
+function jobSearchText(job) {
+  return [job.title, job.description, job.location, job.category, job.requirements]
+    .map((value) => String(value || '').toLowerCase())
+    .join(' ');
+}
+
+router.get('/jobs', requireRole('worker', 'business', 'admin', 'owner'), (req, res) => {
   const db = data();
   const status = str(req.query.status, 20) || 'open';
   const category = str(req.query.category, 60);
   const q = str(req.query.q, 120).toLowerCase();
 
-  let jobs = [...db.jobs];
-  if (status !== 'all') jobs = jobs.filter((j) => j.status === status);
+  let jobs = db.jobs.filter((j) => j && !HIDDEN_JOB_STATUS.has(jobStatus(j)));
+  if (status === 'open') jobs = jobs.filter(isOpenJob);
+  else if (status !== 'all') jobs = jobs.filter((j) => jobStatus(j) === status);
   if (category) jobs = jobs.filter((j) => j.category === category);
-  if (q) {
-    jobs = jobs.filter(
-      (j) =>
-        j.title.toLowerCase().includes(q) ||
-        j.description.toLowerCase().includes(q) ||
-        j.location.toLowerCase().includes(q)
-    );
-  }
+  if (q) jobs = jobs.filter((j) => jobSearchText(j).includes(q));
   jobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   res.json({ jobs: jobs.map((j) => jobView(j, req.user)) });
 });
 
-router.get('/jobs/:id', requireRole('worker', 'business', 'admin'), (req, res) => {
+router.get('/jobs/:id', requireRole('worker', 'business', 'admin', 'owner'), (req, res) => {
   const job = data().jobs.find((j) => j.id === req.params.id);
   if (!job) return fail(res, 404, 'not_found', 'Listing not found.');
   const view = jobView(job, req.user);
