@@ -89,14 +89,14 @@ async function overview(ctx) {
         </div>
         ${
           openRides.length
-            ? `<div class="card">
-                 <div class="section-head"><h2>Ride bookings</h2></div>
-                 <p class="muted" style="margin:0 0 10px">${openRides.length} new ride booking${
+            ? `<div class="btn-row" style="margin-bottom:16px">
+                 <a class="btn btn-navy" href="${
+                   openRides.length === 1
+                     ? `#/worker/ride-bookings/${esc(openRides[0].id)}`
+                     : '#/worker/ride-bookings'
+                 }">${openRides.length} new ride booking${
                    openRides.length === 1 ? '' : 's'
-                 } waiting for your offer.</p>
-                 <div class="btn-row">
-                   <a class="btn btn-navy" href="#/worker/ride-bookings">View ride bookings</a>
-                 </div>
+                 } — open booking details</a>
                </div>`
             : ''
         }
