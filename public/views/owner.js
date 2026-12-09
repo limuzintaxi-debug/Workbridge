@@ -249,7 +249,7 @@ async function adminsView(ctx) {
  * switch the mode (the control is always available and never disables itself);
  * viewing and deleting historical bookings stays owner-only on the server.
  */
-async function bookingButtonView(ctx) {
+export async function bookingButtonView(ctx) {
   const [modeResult, archive] = await Promise.all([
     api.get('/owner/booking-mode'),
     api.get('/owner/bookings/archive')
