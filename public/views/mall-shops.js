@@ -209,6 +209,22 @@ export function updateShopForm(shop) {
   </form>`;
 }
 
+/**
+ * The upload-picture controls, kept in one place so every Add Product form
+ * (My Shop, the shop page and the Discount box) offers the same gallery picker,
+ * camera capture and preview.
+ */
+function imagePickerFields() {
+  return `<div class="field">
+      <label for="product-photo">Product image — from your gallery</label>
+      <input id="product-photo" name="image" type="file" accept="image/*" class="file-input" />
+      <label for="product-camera" style="display:block;margin-top:10px">Product image — take a photo</label>
+      <input id="product-camera" name="image_camera" type="file" accept="image/*" capture="environment" class="file-input" />
+      <p class="muted file-hint">Choose a photo from your gallery or take one with your camera.</p>
+      <div class="image-preview" id="product-preview" hidden><img alt="Selected product image preview" /></div>
+    </div>`;
+}
+
 export function addProductForm(shopId) {
   return `<form id="product-form" class="card shop-form" data-shop-id="${esc(shopId)}">
     <h3 style="margin-top:0">Add a product</h3>
@@ -217,14 +233,7 @@ export function addProductForm(shopId) {
       <label for="product-details">Product description</label>
       <textarea id="product-details" name="details" rows="3" required placeholder="Describe the product."></textarea>
     </div>
-    <div class="field">
-      <label for="product-photo">Product image — from your gallery</label>
-      <input id="product-photo" name="image" type="file" accept="image/*" class="file-input" />
-      <label for="product-camera" style="display:block;margin-top:10px">Product image — take a photo</label>
-      <input id="product-camera" name="image_camera" type="file" accept="image/*" capture="environment" class="file-input" />
-      <p class="muted file-hint">Choose a photo from your gallery or take one with your camera.</p>
-      <div class="image-preview" id="product-preview" hidden><img alt="Selected product image preview" /></div>
-    </div>
+    ${imagePickerFields()}
     <div class="split">
       <div class="field"><label for="product-original">Original price</label><input id="product-original" name="original_price" type="number" min="0" step="0.01" /></div>
       <div class="field"><label for="product-discount">Discount (%)</label><input id="product-discount" name="discount_percent" type="number" min="0" max="100" step="1" /></div>
@@ -326,6 +335,7 @@ export function shopCard(shop, { me = null, isAdmin = false } = {}) {
  */
 export function discountShopCard(shop, { latest = null, me = null, isAdmin = false } = {}) {
   const canDelete = isAdmin || (me && me.role === 'owner');
+  const canUpload = Boolean(me) && (shop.owner_id === me.id || isAdmin);
   return `<article class="card shop-card discount-shop" data-shop="${esc(shop.id)}">
     <div class="shop-head">
       <div>
@@ -335,6 +345,14 @@ export function discountShopCard(shop, { latest = null, me = null, isAdmin = fal
       </div>
       <span class="discount-badge is-static">DISCOUNT</span>
     </div>
+    ${
+      shop.phone
+        ? `<p class="shop-meta shop-phone">Phone: <a href="tel:${esc(shop.phone)}">${esc(
+            shop.phone
+          )}</a></p>`
+        : ''
+    }
+    ${shop.description ? `<p class="muted shop-meta">${esc(shop.description)}</p>` : ''}
     ${
       latest
         ? `<div class="discount-latest">
@@ -368,6 +386,13 @@ export function discountShopCard(shop, { latest = null, me = null, isAdmin = fal
       }
       <a class="btn btn-ghost btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>
       ${
+        canUpload
+          ? `<button type="button" class="btn btn-navy btn-sm" data-add-product="${esc(
+              shop.id
+            )}">Upload Picture</button>`
+          : ''
+      }
+      ${
         canDelete
           ? `<button type="button" class="btn btn-danger btn-sm" data-remove-shop="${esc(
               shop.id
@@ -375,6 +400,11 @@ export function discountShopCard(shop, { latest = null, me = null, isAdmin = fal
           : ''
       }
     </div>
+    ${
+      canUpload
+        ? `<div class="shop-slot" data-product-slot hidden>${addProductForm(shop.id)}</div>`
+        : ''
+    }
   </article>`;
 }
 
@@ -416,11 +446,11 @@ export function shopsPage({ shops = [], products = [], me = null, isAdmin = fals
   const knownShopIds = new Set(shops.map((shop) => shop.id));
   const discountedShopIds = new Set(discounted.map((product) => product.shop_id));
   const otherDiscountShops = otherShops.filter((shop) => discountedShopIds.has(shop.id));
-  // If no other shop has a discount yet, still show every shop that does, so the
-  // box is never blank while discounted products are published.
-  const discountShops = otherDiscountShops.length
-    ? otherDiscountShops
-    : shops.filter((shop) => discountedShopIds.has(shop.id));
+  // The owner's own shop comes first, so its Upload Picture button is always
+  // available inside the box, then every other shop with a discount. Every card
+  // is stacked below the previous one inside the same box.
+  const myDiscountShop = myShop && discountedShopIds.has(myShop.id) ? [myShop] : [];
+  const discountShops = [...myDiscountShop, ...otherDiscountShops];
   // A discounted product whose shop is not in the list still gets a card.
   const discountOrphans = discounted.filter((product) => !knownShopIds.has(product.shop_id));
 
@@ -466,7 +496,7 @@ export function shopsPage({ shops = [], products = [], me = null, isAdmin = fals
             discountShops.length || discountOrphans.length
               ? `${
                   discountShops.length
-                    ? `<div class="shop-grid">${discountShops
+                    ? `<div class="discount-box">${discountShops
                         .map((shop) =>
                           discountShopCard(shop, {
                             latest: latestDiscountOf(shop.id),
@@ -632,11 +662,16 @@ export function mountShops(ctx, { shopId = null } = {}) {
 
   for (const button of document.querySelectorAll('[data-add-product]')) {
     button.addEventListener('click', () => {
-      const card = button.closest('.my-shop, .shop-head-card') || document;
-      showSlot(card.querySelector('[data-product-slot]'), true);
+      const card =
+        button.closest('.my-shop, .shop-head-card, .discount-shop, [data-shop]') || document;
+      const slot = card.querySelector('[data-product-slot]');
+      // Inside the Discount box the button opens the upload form in the same
+      // card, and closes it again when tapped a second time.
+      const opening = Boolean(slot && slot.hidden);
+      showSlot(slot, opening);
       showSlot(card.querySelector('[data-shop-edit-slot]'), false);
       const form = card.querySelector('#product-form');
-      if (form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (opening && form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   }
 
@@ -698,8 +733,9 @@ export function mountShops(ctx, { shopId = null } = {}) {
     });
   }
 
-  const productForm = document.getElementById('product-form');
-  if (productForm) {
+  // The Add Product form can appear in My Shop, on the shop page and inside the
+  // Discount box, so every copy is wired to its own card.
+  for (const productForm of document.querySelectorAll('#product-form')) {
     // Two sources for the same photo: the gallery picker and the camera.
     // Choosing either one previews it before anything is saved.
     const photoInputs = [
