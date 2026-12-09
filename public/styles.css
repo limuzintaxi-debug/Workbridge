@@ -466,6 +466,15 @@ html[dir="rtl"] .split { direction: rtl; }
 .shop-name a { color: inherit; text-decoration: none; }
 .shop-meta { margin: 0; font-size: 0.88rem; }
 .my-shop { border: 2px solid #0b1f3b; }
+/* Create-shop form lives inside its own button (collapsed until tapped). */
+.shop-create { margin-top: 12px; }
+.shop-create-toggle { display: inline-block; cursor: pointer; list-style: none; }
+.shop-create-toggle::-webkit-details-marker { display: none; }
+.shop-create-toggle::marker { content: ''; }
+.shop-create-toggle::before { content: '+'; margin-right: 8px; font-weight: 700; }
+.shop-create[open] > .shop-create-toggle::before { content: '−'; }
+.shop-create[open] > .shop-create-toggle { margin-bottom: 10px; }
+.shop-create > .shop-form { margin-top: 0; }
 /* Discount box: a complete shop card with its last discounted product. */
 .discount-badge.is-static { position: static; }
 .discount-latest { display: grid; gap: 10px; grid-template-columns: 128px 1fr; align-items: start; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #e3e6ec); }
