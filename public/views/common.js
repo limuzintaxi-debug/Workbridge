@@ -176,3 +176,80 @@ export function statCards(entries) {
     .map(([label, value]) => `<div class="stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`)
     .join('')}</div>`;
 }
+
+/** The newest shop product, preferring a discounted one that has a picture. */
+export function lastShopProduct(products = []) {
+  const list = (products || []).filter(Boolean);
+  const withPhoto = list.filter((product) => product.image);
+  return (
+    withPhoto.find((product) => product.discount) ||
+    withPhoto[0] ||
+    list.find((product) => product.discount) ||
+    list[0] ||
+    null
+  );
+}
+
+function priceText(value) {
+  return Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+/**
+ * The three dashboard boxes in the requested order:
+ *   1 Ride Booking · 2 Post Work · 3 last product of a shop (picture + discount price)
+ */
+export function dashBoxes({ role = 'worker', rideOpen = true, product = null } = {}) {
+  const isBusiness = role === 'business';
+  const rideBox = rideOpen
+    ? `<a class="dash-box" href="${isBusiness ? '#/business/bookings' : '#/worker/ride-bookings'}" data-box="1-ride-booking">
+      <span class="dash-box-num">1</span>
+      <span class="dash-box-title">Ride Booking</span>
+      <span class="dash-box-sub">${
+        isBusiness ? 'Book a car and compare driver offers' : 'Receive ride requests and send offers'
+      }</span>
+    </a>`
+    : `<div class="dash-box is-closed" data-box="1-ride-booking">
+      <span class="dash-box-num">1</span>
+      <span class="dash-box-title">Ride Booking</span>
+      <span class="dash-box-sub">Ride booking is closed by the admin right now.</span>
+    </div>`;
+
+  const productBox = product
+    ? `<a class="dash-box dash-box-product" href="#/mall?tab=shops" data-box="3-last-product">
+      <span class="dash-box-num">3</span>
+      <span class="dash-box-title">Last product</span>
+      <span class="dash-product">
+        <span class="dash-product-media">${
+          product.image
+            ? `<img src="${esc(product.image)}" alt="${esc(product.title || 'Product')}" loading="lazy" />`
+            : 'No photo'
+        }</span>
+        <span class="dash-product-body">
+          <strong>${esc(product.title || 'Product')}</strong>
+          ${product.shop_name ? `<span class="muted">${esc(product.shop_name)}</span>` : ''}
+          <span class="dash-product-price">Discount Price: ${esc(
+            priceText(product.discounted_price)
+          )}</span>
+        </span>
+      </span>
+    </a>`
+    : `<a class="dash-box" href="#/mall?tab=shops" data-box="3-last-product">
+      <span class="dash-box-num">3</span>
+      <span class="dash-box-title">Last product</span>
+      <span class="dash-box-sub">No shop product yet — open the Mall to add one.</span>
+    </a>`;
+
+  return `<div class="dash-boxes">
+    ${rideBox}
+    <a class="dash-box" href="${
+      isBusiness ? '#/business/jobs/new' : '#/worker/jobs'
+    }" data-box="2-post-work">
+      <span class="dash-box-num">2</span>
+      <span class="dash-box-title">${isBusiness ? 'Post Work' : 'Find Work'}</span>
+      <span class="dash-box-sub">${
+        isBusiness ? 'Post a work opportunity for workers' : 'Browse open work and apply'
+      }</span>
+    </a>
+    ${productBox}
+  </div>`;
+}
