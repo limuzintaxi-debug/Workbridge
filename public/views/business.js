@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { esc, toast, busy, formObject, pill, money, fmtDate, empty, ageBadge } from '../ui.js';
-import { panelShell, jobCard, options, statCards, invoiceList, dashBoxes } from './common.js';
+import { panelShell, jobCard, options, invoiceList, dashBoxes } from './common.js';
 
 // The primary ride action sits in the dashboard header beside Share link, so it
 // is reachable without scrolling to the bottom of the page. When the owner (or an
@@ -49,12 +49,6 @@ async function overview(ctx) {
   const pendingApps = apps.filter((a) => a.status === 'pending');
 
   const body = `
-    ${statCards([
-      ['Open listings', mine.filter((j) => j.status === 'open').length],
-      ['Applications', apps.length],
-      ['Awaiting review', pendingApps.length],
-      ['Agreements', (agrRes.agreements || []).length]
-    ])}
     ${dashBoxes({
       role: 'business',
       workLabel: 'Post Work',
