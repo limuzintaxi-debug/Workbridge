@@ -16,7 +16,8 @@ const TABS = [
 ];
 
 function shell(path, title, subtitle, body) {
-  return panelShell({ title, subtitle, tabs: TABS, path, body });
+  // Owner navigation is rendered once, in the authenticated header.
+  return panelShell({ title, subtitle, tabs: null, path, body });
 }
 
 function scopeSelect(prefix, scope = {}) {

@@ -66,6 +66,18 @@ small { color: var(--muted); }
 .topbar nav a.active { background: var(--navy); color: #fff; }
 .topbar .who { font-size: 0.78rem; color: var(--muted); margin-left: 6px; }
 
+/* Authenticated header: role panel heading with its navigation directly under it.
+   It is deliberately NOT sticky, so the public bar never sits over a dashboard. */
+.topbar.is-panel { position: static; display: block; padding: 10px 14px 8px; }
+.panel-head-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.panel-title { margin: 0; font-size: 0.95rem; font-weight: 800; letter-spacing: 0.14em; color: var(--navy); }
+.panel-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.topbar.is-panel .panel-nav { margin: 8px 0 0; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .topbar.is-panel .panel-nav { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
+  .topbar.is-panel .panel-nav a { white-space: nowrap; }
+}
+
 /* ----------------------------------------------------------------- layout */
 .view { display: block; min-height: 60vh; }
 .container { width: 100%; max-width: 1080px; margin: 0 auto; padding: 18px 14px 56px; }
@@ -128,6 +140,25 @@ small { color: var(--muted); }
 .book-car-cta { display: block; width: 100%; margin-top: 14px; padding: 16px 20px; font-size: 1.1rem; font-weight: 700; text-align: center; letter-spacing: 0.02em; }
 .hero-sub { color: var(--muted); margin: 0 auto 4px; max-width: 640px; }
 .hero-actions { color: var(--orange); font-weight: 700; letter-spacing: 0.02em; }
+
+/* Public landing page: feature names are informational text, not buttons. */
+.org-name { margin: 2px auto 4px; font-weight: 700; letter-spacing: 0.06em; color: var(--navy); }
+.feature-list {
+  list-style: none; padding: 0; margin: 16px auto 0; max-width: 620px;
+  display: grid; gap: 6px; text-align: left;
+}
+.feature-list li {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 12px; font-size: 0.9rem; color: var(--muted);
+}
+.feature-list li strong { color: var(--navy); }
+.panel-stack { display: grid; gap: 14px; max-width: 620px; margin: 18px auto 0; padding: 0 14px; }
+.auth-section {
+  background: #fff; border: 2px solid var(--line); border-radius: 18px;
+  padding: 18px; box-shadow: var(--shadow);
+}
+.auth-section h2 { margin: 0 0 4px; font-size: 1.1rem; letter-spacing: 0.12em; color: var(--navy); }
+.auth-section p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; }
 
 .panels { display: grid; gap: 14px; max-width: 900px; margin: 16px auto 0; padding: 0 14px; }
 @media (min-width: 720px) { .panels { grid-template-columns: 1fr 1fr; } }
