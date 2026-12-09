@@ -577,3 +577,125 @@ export function applyView() {
     }
   };
 }
+
+/**
+ * Owner: the platform-wide Ride Booking ON/OFF switch.
+ *
+ * This reuses the existing settings endpoints (GET/PATCH /ride-booking/settings)
+ * that already back the switch on the Booking Button page — the rule engine, the
+ * stored bookings and the history are untouched. The switch is always rendered,
+ * so the owner can turn ride booking back on at any time.
+ */
+export async function rideBookingView(ctx) {
+  const settings = await api.get('/ride-booking/settings');
+  const open = settings.enabled === true;
+  return {
+    title: 'Ride Booking',
+    html: shell(
+      '#/owner/ride-booking',
+      'Ride Booking',
+      'Turn new ride booking requests on or off for the whole platform.',
+      `<div class="card" id="ride-booking-card" style="margin-bottom:16px">
+        <h3 style="margin-top:0">Ride Booking</h3>
+        <p class="muted" style="margin:0 0 12px">Closing ride booking stops new Book Your Car requests and new driver distribution. Stored bookings, offers and history are always kept — nothing is deleted.</p>
+        <p style="margin:0 0 12px">Ride booking is: <strong id="ride-booking-state">${
+          open ? 'Open' : 'Closed'
+        }</strong></p>
+        <button type="button" class="btn ${
+          open ? 'btn-ghost' : 'btn-navy'
+        }" id="ride-booking-toggle">${open ? 'Close ride booking' : 'Open ride booking'}</button>
+      </div>`
+    ),
+    mount() {
+      const toggle = document.getElementById('ride-booking-toggle');
+      if (!toggle) return;
+      toggle.addEventListener('click', async () => {
+        busy(toggle, true, 'Saving…');
+        try {
+          const result = await api.patch('/ride-booking/settings', { enabled: !open });
+          if (ctx.meta) ctx.meta.ride_booking_open = result.enabled === true;
+          toast(result.message || 'Setting saved.', 'ok');
+          await ctx.refresh();
+        } catch (error) {
+          toast(error.message, 'error');
+          busy(toggle, false);
+        }
+      });
+    }
+  };
+}
+
+/**
+ * Owner: Commission Management.
+ *
+ * Reuses the existing commission engine and ledger endpoints (the owner is
+ * allowed on every admin route). The percentage can be raised, lowered, removed
+ * or set to 0%; past entries keep the rate they were recorded with, so the
+ * separate commission ledger and all existing records stay intact.
+ */
+export async function commissionView(ctx) {
+  const [{ commission }, ledger] = await Promise.all([
+    api.get('/admin/settings/commission'),
+    api.get('/admin/commissions')
+  ]);
+  const summary = ledger.summary || { count: 0 };
+  const payers = ['business', 'worker', 'both'];
+  return {
+    title: 'Commission',
+    html: shell(
+      '#/owner/commission',
+      'Commission Management',
+      'Set, change or remove the platform commission. New agreements and invoices use the current percentage.',
+      `<div class="card" style="margin-bottom:16px">
+        <p style="margin:0 0 12px">Current: <strong id="commission-state">${commission.rate}%</strong>${
+          Number(commission.rate) > 0 ? ` paid by ${esc(commission.payer)}` : ' — no commission charged'
+        }</p>
+        <form id="commission-form">
+          <div class="split">
+            <div class="field"><label for="rate">Commission %</label><input id="rate" name="rate" type="number" min="0" max="20" step="0.5" value="${
+              commission.rate
+            }" required /></div>
+            <div class="field"><label for="payer">Paid by</label><select id="payer" name="payer">${payers
+              .map((payer) => `<option value="${payer}" ${commission.payer === payer ? 'selected' : ''}>${payer}</option>`)
+              .join('')}</select></div>
+          </div>
+          <p class="sig-hint">Enter 0% to remove commission. The percentage applies to every new agreement and invoice; documents already saved keep the rate they were recorded with.</p>
+          <div class="btn-row">
+            <button class="btn btn-navy" type="submit">Save commission</button>
+            <button class="btn btn-ghost" type="button" id="commission-off">Set to 0%</button>
+          </div>
+        </form>
+        <p class="sig-hint" style="margin-top:10px">${
+          summary.count
+            ? `${summary.count} recorded document${summary.count === 1 ? '' : 's'} in the commission record.`
+            : 'No commission recorded yet.'
+        }</p>
+      </div>`
+    ),
+    mount() {
+      const form = document.getElementById('commission-form');
+      if (!form) return;
+      const save = async (rate) => {
+        const button = form.querySelector('button[type="submit"]');
+        busy(button, true, 'Saving…');
+        try {
+          const res = await api.put('/admin/settings/commission', {
+            rate: Number(rate),
+            payer: form.elements.payer.value
+          });
+          if (ctx.setCommission && res.commission) ctx.setCommission(res.commission);
+          toast('Commission saved', 'ok');
+          await ctx.refresh();
+        } catch (error) {
+          toast(error.message, 'error');
+          busy(button, false);
+        }
+      };
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        save(form.elements.rate.value);
+      });
+      document.getElementById('commission-off').addEventListener('click', () => save(0));
+    }
+  };
+}
