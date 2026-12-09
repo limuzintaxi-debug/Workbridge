@@ -172,16 +172,19 @@ export function shopNav(shops, activeId = null) {
 /* -------------------------------------------------------------------- forms */
 
 export function createShopForm(me) {
-  return `<form id="shop-form" class="card shop-form">
-    <h3 style="margin-top:0">Create your shop</h3>
-    <div class="field"><label for="shop-name">Shop name</label><input id="shop-name" name="name" required /></div>
-    <div class="field"><label for="shop-phone">Phone number</label><input id="shop-phone" name="phone" inputmode="tel" value="${esc(
-      (me && me.phone) || ''
-    )}" /></div>
-    <div class="field"><label for="shop-address">Short address</label><input id="shop-address" name="address" placeholder="e.g. Riyadh Gallery" /></div>
-    <div class="field"><label for="shop-description">Short description (optional)</label><input id="shop-description" name="description" /></div>
-    <button type="submit" class="btn btn-navy">Create shop</button>
-  </form>`;
+  return `<details class="shop-create" id="shop-create">
+    <summary class="btn btn-navy shop-create-toggle">Create your shop</summary>
+    <form id="shop-form" class="card shop-form">
+      <h3 style="margin-top:0">Create your shop</h3>
+      <div class="field"><label for="shop-name">Shop name</label><input id="shop-name" name="name" required /></div>
+      <div class="field"><label for="shop-phone">Phone number</label><input id="shop-phone" name="phone" inputmode="tel" value="${esc(
+        (me && me.phone) || ''
+      )}" /></div>
+      <div class="field"><label for="shop-address">Short address</label><input id="shop-address" name="address" placeholder="e.g. Riyadh Gallery" /></div>
+      <div class="field"><label for="shop-description">Short description (optional)</label><input id="shop-description" name="description" /></div>
+      <button type="submit" class="btn btn-navy">Create shop</button>
+    </form>
+  </details>`;
 }
 
 export function updateShopForm(shop) {
