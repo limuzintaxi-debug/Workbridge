@@ -216,6 +216,18 @@ assertPresent(
   ['Create your shop', 'id="shop-form"', 'Other shops', 'Call Shop'],
   'the Worker Mall page'
 );
+// The create-shop form must sit inside its own button, closed until tapped.
+assert.ok(
+  /<details[^>]*class="[^"]*shop-create[^"]*"[^>]*>[\s\S]*<summary[^>]*shop-create-toggle[^>]*>\s*Create your shop\s*<\/summary>[\s\S]*id="shop-form"/.test(
+    workerMall.html
+  ),
+  'the create-shop form is collapsed behind its Create your shop button'
+);
+assert.ok(
+  !/<details[^>]*class="[^"]*shop-create[^"]*"[^>]*\bopen\b/.test(workerMall.html),
+  'the create-shop button starts closed'
+);
+ok('the create-shop form is inside its button and starts collapsed');
 assert.ok(
   !workerMall.html.includes('Update Shop') && !workerMall.html.includes('data-remove-shop'),
   'a worker without a shop only gets the create option'
