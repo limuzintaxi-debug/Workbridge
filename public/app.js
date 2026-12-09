@@ -7,7 +7,7 @@ import { initLang, t, langSwitcher, applyDirection, bindLangSwitcher } from './i
 import { bellHtml, initNotifications } from './notify.js?v=28';
 import { initChatPopup } from './chat-popup.js?v=1';
 import * as pub from './views/public.js?v=26';
-import * as worker from './views/worker.js?v=27';
+import * as worker from './views/worker.js?v=28';
 import * as business from './views/business.js?v=27';
 import * as admin from './views/admin.js?v=24';
 import * as docs from './views/docs.js?v=23';
