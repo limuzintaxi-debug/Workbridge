@@ -14,7 +14,7 @@ import * as docs from './views/docs.js?v=23';
 import * as account from './views/account.js?v=24';
 import * as ride from './views/ride.js?v=23';
 import * as mall from './views/mall.js?v=25';
-import * as owner from './views/owner.js?v=26';
+import * as owner from './views/owner.js?v=27';
 import * as bookings from './views/bookings.js?v=27';
 import * as chat from './views/chat.js?v=26';
 import { openAgreementView } from './views/agreement-open.js?v=23';
@@ -68,6 +68,8 @@ const NAV = {
     ['#/owner', 'Applications'],
     ['#/owner/admins', 'Admins'],
     ['#/owner/booking-button', 'Booking Button'],
+    ['#/owner/ride-booking', 'Ride Booking'],
+    ['#/owner/commission', 'Commission'],
     ['#/owner/platform', 'Platform'],
     ['#/admin', 'Primary Admin']
   ]
@@ -281,6 +283,10 @@ async function route(path, parts, query) {
   if (path === '/admin/bookings') return guard('admin', ctx) || bookings.adminBookingsView(ctx);
   if (path === '/owner/platform') return guard('owner', ctx) || bookings.ownerPlatformView(ctx);
   if (path === '/owner/booking-button') return guard('owner', ctx) || owner.bookingButtonView(ctx);
+  // Owner-only ride booking ON/OFF and commission controls. Both reuse the
+  // existing settings endpoints; no other panel or record is affected.
+  if (path === '/owner/ride-booking') return guard('owner', ctx) || owner.rideBookingView(ctx);
+  if (path === '/owner/commission') return guard('owner', ctx) || owner.commissionView(ctx);
   if (path === '/agreement/new') {
     return guardAny(['worker', 'business', 'admin'], ctx) || openAgreementView(ctx);
   }
