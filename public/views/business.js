@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { esc, toast, busy, formObject, pill, money, fmtDate, empty, ageBadge } from '../ui.js';
-import { panelShell, jobCard, options, statCards, invoiceList } from './common.js';
+import { panelShell, jobCard, options, statCards, invoiceList, dashBoxes, lastShopProduct } from './common.js';
 
 // The primary ride action sits in the dashboard header beside Share link, so it
 // is reachable without scrolling to the bottom of the page. When the owner (or an
@@ -36,12 +36,13 @@ async function ownJobs() {
 }
 
 async function overview(ctx) {
-  const [jobsRes, appsRes, agrRes, invRes, metaRes] = await Promise.all([
+  const [jobsRes, appsRes, agrRes, invRes, metaRes, mallRes] = await Promise.all([
     api.get('/jobs?status=all'),
     api.get('/applications'),
     api.get('/agreements'),
     api.get('/invoices'),
-    api.get('/meta')
+    api.get('/meta'),
+    api.get('/mall/products').catch(() => ({ products: [] }))
   ]);
   const commission = (metaRes && metaRes.commission) || { enabled: false, rate: 0, payer: 'business' };
   const mine = (jobsRes.jobs || []).filter((job) => job.business.id === ctx.user.id);
@@ -55,19 +56,15 @@ async function overview(ctx) {
       ['Awaiting review', pendingApps.length],
       ['Agreements', (agrRes.agreements || []).length]
     ])}
-    <div class="card quick-actions">
-      <h3>Work Booking, Ride Booking &amp; Mall</h3>
-      <div class="btn-row">
-        <a class="btn btn-navy" href="#/business/jobs/new">Work Booking — post work</a>
-        <a class="btn btn-ghost" href="#/business/jobs">My work listings</a>
-        <a class="btn btn-ghost" href="#/business/workers">Search workers</a>
-        ${
-          ctx.meta && ctx.meta.ride_booking_open !== false && ctx.meta.booking_mode !== 'special_services'
-            ? '<a class="btn btn-primary" href="#/business/bookings">Ride Booking — Book a Car</a>'
-            : ''
-        }
-        <a class="btn btn-ghost" href="#/mall?tab=shops">WORKBRIDGE MALL</a>
-      </div>
+    ${dashBoxes({
+      role: 'business',
+      rideOpen: !(ctx.meta && ctx.meta.ride_booking_open === false) && ctx.meta.booking_mode !== 'special_services',
+      product: lastShopProduct(mallRes.products)
+    })}
+    <div class="btn-row" style="margin-bottom:16px">
+      <a class="btn btn-ghost btn-sm" href="#/business/jobs">My work listings</a>
+      <a class="btn btn-ghost btn-sm" href="#/business/workers">Search workers</a>
+      <a class="btn btn-ghost btn-sm" href="#/mall?tab=shops">WORKBRIDGE MALL</a>
     </div>
     <div class="split">
       <div class="card">
