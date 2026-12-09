@@ -51,8 +51,7 @@ function rideBookingCard(booking) {
 }
 
 async function overview(ctx) {
-  const [jobsRes, appsRes, agrRes, invRes, notifRes, institutions, metaRes, mallRes, rideRes] = await Promise.all([
-    api.get('/jobs?status=open'),
+  const [appsRes, agrRes, invRes, notifRes, institutions, metaRes, mallRes, rideRes] = await Promise.all([
     api.get('/applications'),
     api.get('/agreements'),
     api.get('/invoices'),
@@ -65,7 +64,6 @@ async function overview(ctx) {
     // means there is no ride section to show.
     api.get('/ride-bookings').catch(() => ({ bookings: [] }))
   ]);
-  const jobs = jobsRes.jobs || [];
   const rideOpen = !(ctx.meta && ctx.meta.ride_booking_open === false);
   const openRides = rideOpen
     ? ((rideRes && rideRes.bookings) || []).filter((booking) => booking.status === 'open')
@@ -76,8 +74,8 @@ async function overview(ctx) {
 
   const body = `
     ${statCards([
-      ['Open listings', jobs.length + openRides.length],
       ['My applications', apps.length],
+      ['Ride bookings', openRides.length],
       ['Agreements', (agrRes.agreements || []).length],
       ['Invoices', (invRes.invoices || []).length]
     ])}
@@ -89,20 +87,39 @@ async function overview(ctx) {
     <div class="split">
       <div>
         <div class="card">
-          <div class="section-head"><h2>Newest work listings</h2><a class="link-quiet" href="#/worker/jobs">See all</a></div>
+          <div class="section-head"><h2>My applications</h2><a class="link-quiet" href="#/worker/applications">See all</a></div>
           <div class="list-stack">
             ${
-              openRides.length
-                ? `<div class="listings-rides">
-                     <h3 style="margin:0 0 8px">New ride bookings</h3>
-                     ${openRides.map(rideBookingCard).join('')}
-                   </div>`
-                : ''
+              apps.length
+                ? apps
+                    .slice(0, 4)
+                    .map(
+                      (a) => `<article class="job-card">
+                <header>
+                  <div><h3>${esc(a.job_title)}</h3>
+                    <div class="job-meta"><span class="tag">${esc(a.job_category || '—')}</span><span>Applied ${esc(fmtDate(a.created_at))}</span></div>
+                  </div>
+                  <div>${pill(a.status)}</div>
+                </header>
+                <div class="btn-row">
+                  <a class="btn btn-navy btn-sm" href="#/worker/jobs/${esc(a.job_id)}">View work</a>
+                </div>
+              </article>`
+                    )
+                    .join('')
+                : `${empty('No applications yet. Work posted by a business appears under Find Work.')}
+                   <div class="btn-row"><a class="btn btn-primary" href="#/worker/jobs">Find work</a></div>`
             }
-            ${jobs.slice(0, 4).map((job) => jobCard(job, `<a class="btn btn-primary btn-sm" href="#/worker/jobs/${esc(job.id)}">View &amp; apply</a>`)).join('') ||
-            empty(openRides.length ? 'No open work listings right now.' : 'No open listings right now.')}
           </div>
         </div>
+        ${
+          openRides.length
+            ? `<div class="card">
+                 <div class="section-head"><h2>New ride bookings</h2><a class="link-quiet" href="#/worker/ride-bookings">See all</a></div>
+                 <div class="list-stack">${openRides.map(rideBookingCard).join('')}</div>
+               </div>`
+            : ''
+        }
       </div>
       <div>
         <div class="card">
