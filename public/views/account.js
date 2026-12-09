@@ -62,6 +62,14 @@ export async function resetPasswordView(ctx) {
             }, 1200);
           } catch (error) {
             toast(error.message, 'error');
+            if (adminMode) {
+              const box = document.getElementById('forgot-result');
+              if (box) {
+                box.innerHTML = `<div class="notice" style="border-color:#c62828;color:#c62828">${esc(
+                  error.message || 'The reset email could not be delivered.'
+                )}</div>`;
+              }
+            }
             busy(button, false);
           }
         });
