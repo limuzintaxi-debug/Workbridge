@@ -95,12 +95,14 @@ export function productCard(
   const isMine = Boolean(me) && (product.owner_id === me.id || isAdmin);
   const callable = String(phone || '').trim();
   return `<article class="product-card" data-product="${esc(product.id)}">
-    <div class="product-media">
-      ${
-        product.image
-          ? `<img src="${esc(product.image)}" alt="${esc(product.title || 'Product')}" loading="lazy" />`
-          : '<div class="product-media-empty">No photo</div>'
-      }
+    <div class="media-with-badge">
+      <div class="product-media">
+        ${
+          product.image
+            ? `<img src="${esc(product.image)}" alt="${esc(product.title || 'Product')}" loading="lazy" />`
+            : '<div class="product-media-empty">No photo</div>'
+        }
+      </div>
       ${product.discount ? '<span class="discount-badge">DISCOUNT</span>' : ''}
     </div>
     <div class="product-body">
@@ -282,14 +284,16 @@ export function shopBox(shop, { latest = null, me = null, isAdmin = false } = {}
     ${
       latest
         ? `<div class="discount-latest">
-      <div class="product-media">
-        ${
-          latest.image
-            ? `<img src="${esc(latest.image)}" alt="${esc(
-                latest.title || 'Last product'
-              )}" loading="lazy" />`
-            : '<div class="product-media-empty">No photo</div>'
-        }
+      <div class="media-with-badge">
+        <div class="product-media">
+          ${
+            latest.image
+              ? `<img src="${esc(latest.image)}" alt="${esc(
+                  latest.title || 'Last product'
+                )}" loading="lazy" />`
+              : '<div class="product-media-empty">No photo</div>'
+          }
+        </div>
         ${latest.discount ? '<span class="discount-badge">DISCOUNT</span>' : ''}
       </div>
       <div class="product-body">
