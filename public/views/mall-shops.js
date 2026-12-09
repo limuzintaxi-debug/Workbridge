@@ -19,6 +19,9 @@ import { esc, toast, busy } from '../ui.js';
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 const MAX_SIDE = 1200;
 const JPEG_QUALITY = 0.82;
+// The API accepts data-URL strings up to 900k characters. Compress below that
+// so a normal phone photo never fails after the user has already picked it.
+const MAX_DATA_URL = 850 * 1000;
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -83,7 +86,10 @@ export function priceBlock(product) {
 }
 
 /** One product card: photo, name, DISCOUNT label, prices, shop actions. */
-export function productCard(product, { me = null, isAdmin = false, phone = '', showShop = false } = {}) {
+export function productCard(
+  product,
+  { me = null, isAdmin = false, phone = '', showShop = false, showFacts = false } = {}
+) {
   const isMine = Boolean(me) && (product.owner_id === me.id || isAdmin);
   const callable = String(phone || '').trim();
   return `<article class="product-card" data-product="${esc(product.id)}">
@@ -103,6 +109,15 @@ export function productCard(product, { me = null, isAdmin = false, phone = '', s
           : ''
       }
       ${product.details ? `<p class="product-details">${esc(product.details)}</p>` : ''}
+      ${
+        showFacts
+          ? `<ul class="discount-facts">
+        <li>${product.status && product.status !== 'published' ? 'Unavailable' : 'Available'}</li>
+        <li>Original Price: ${esc(numberText(Number(product.original_price) || 0))}</li>
+        <li>Discount Price: ${esc(numberText(Number(product.discounted_price) || 0))}</li>
+      </ul>`
+          : ''
+      }
       ${priceBlock(product)}
       <div class="btn-row product-actions">
         ${
@@ -200,9 +215,11 @@ export function addProductForm(shopId) {
       <textarea id="product-details" name="details" rows="3" required placeholder="Describe the product."></textarea>
     </div>
     <div class="field">
-      <label for="product-photo">Product image</label>
+      <label for="product-photo">Product image — from your gallery</label>
       <input id="product-photo" name="image" type="file" accept="image/*" class="file-input" />
-      <p class="muted file-hint">Choose a photo from your device gallery or camera.</p>
+      <label for="product-camera" style="display:block;margin-top:10px">Product image — take a photo</label>
+      <input id="product-camera" name="image_camera" type="file" accept="image/*" capture="environment" class="file-input" />
+      <p class="muted file-hint">Choose a photo from your gallery or take one with your camera.</p>
       <div class="image-preview" id="product-preview" hidden><img alt="Selected product image preview" /></div>
     </div>
     <div class="split">
@@ -220,8 +237,11 @@ export function addProductForm(shopId) {
 
 /* ------------------------------------------------------------------- cards */
 
-/** The owner's own shop: name, location, product count and the three actions. */
-export function myShopCard(shop) {
+/**
+ * The owner's own shop: name, location, product count, the latest uploaded
+ * discounted product photo and the three actions.
+ */
+export function myShopCard(shop, { latest = null } = {}) {
   return `<article class="card my-shop" id="my-shop" data-shop="${esc(shop.id)}">
     <div class="shop-head">
       <div>
@@ -231,6 +251,27 @@ export function myShopCard(shop) {
       </div>
       <span class="pill ok">My Shop</span>
     </div>
+    ${
+      latest
+        ? `<div class="my-shop-latest">
+      <div class="product-media">
+        ${
+          latest.image
+            ? `<img src="${esc(latest.image)}" alt="${esc(
+                latest.title || 'Latest product'
+              )}" loading="lazy" />`
+            : '<div class="product-media-empty">No photo</div>'
+        }
+        ${latest.discount ? '<span class="discount-badge">DISCOUNT</span>' : ''}
+      </div>
+      <div class="product-body">
+        <p class="muted shop-meta" style="margin:0">Latest discounted product</p>
+        <p class="product-title" style="margin:2px 0 0">${esc(latest.title || 'Product')}</p>
+        ${priceBlock(latest)}
+      </div>
+    </div>`
+        : ''
+    }
     <div class="btn-row">
       <a class="btn btn-navy btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>
       <button type="button" class="btn btn-ghost btn-sm" data-edit-shop="${esc(
@@ -284,10 +325,28 @@ export function shopsPage({ shops = [], products = [], me = null, isAdmin = fals
     return match ? match.phone || '' : '';
   };
 
+  // Products arrive newest first, so the first discounted product that has a
+  // photo is the latest uploaded discount picture of this shop.
+  const myProducts = myShop ? products.filter((product) => product.shop_id === myShop.id) : [];
+  const latestDiscount =
+    myProducts.find((product) => product.discount && product.image) ||
+    myProducts.find((product) => product.discount) ||
+    null;
+
+  // The Discount section shows other shops' discounted products. If no other
+  // shop has one yet, it still shows the discounted products that exist, so
+  // the section is never blank while discounted products are published.
+  const otherDiscounts = products.filter(
+    (product) => product.discount && (!myShop || product.shop_id !== myShop.id)
+  );
+  const discountProducts = otherDiscounts.length
+    ? otherDiscounts
+    : products.filter((product) => product.discount);
+
   const myShopSection = myShop
     ? `<section class="mall-section" aria-label="My Shop">
         <h2 class="mall-h2">My Shop</h2>
-        ${myShopCard(myShop)}
+        ${myShopCard(myShop, { latest: latestDiscount })}
       </section>`
     : `<section class="mall-section" aria-label="My Shop">
         <h2 class="mall-h2">My Shop</h2>
@@ -322,7 +381,13 @@ export function shopsPage({ shops = [], products = [], me = null, isAdmin = fals
         </section>
         <section class="mall-section" aria-label="Discount products">
           <h2 class="mall-h2">Discount products</h2>
-          ${productGrid(products, { me, isAdmin, phone: phoneFor, showShop: true })}
+          ${productGrid(discountProducts, {
+            me,
+            isAdmin,
+            phone: phoneFor,
+            showShop: true,
+            showFacts: true
+          })}
         </section>
       </div>
     </div>
