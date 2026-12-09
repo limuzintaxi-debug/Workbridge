@@ -13,7 +13,7 @@
  */
 import { api } from '../api.js';
 import { esc, toast, busy, readImageFile } from '../ui.js';
-import { shopsPage, shopPage, mountShops } from './mall-shops.js?v=2';
+import { shopsPage, shopPage, mountShops } from './mall-shops.js?v=3';
 
 /** Downscale and re-encode a photo so listings stay lightweight. */
 function compress(file, maxSide = 1100, quality = 0.72) {
