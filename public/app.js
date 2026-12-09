@@ -18,6 +18,7 @@ import * as owner from './views/owner.js?v=27';
 import * as bookings from './views/bookings.js?v=27';
 import * as chat from './views/chat.js?v=26';
 import { openAgreementView } from './views/agreement-open.js?v=23';
+import { shareButton } from './views/common.js';
 
 const state = { user: null, meta: null };
 
@@ -120,6 +121,20 @@ const HIDDEN_WHEN_RIDE_CLOSED = new Set([
   '#/business/bookings'
 ]);
 
+/**
+ * The Worker and Business panels show their existing Share link beside the panel
+ * heading (WORKER PANEL / BUSINESS PANEL) instead of at the end of the page.
+ * The button markup and target come from the same shareButton() helper, so its
+ * design, colour, link and share handler are unchanged.
+ */
+function panelShare(role, path) {
+  if (role !== 'worker' && role !== 'business') return '';
+  const root = role === 'worker' ? '#/worker' : '#/business';
+  const here = `#${path}`;
+  if (!(here === root || here.startsWith(`${root}/`))) return '';
+  return shareButton(root);
+}
+
 function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
   const brand = `<a class="brand" href="#/"><img src="/assets/logo.png?v=4" alt="" width="40" height="40" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>`;
@@ -134,6 +149,7 @@ function topbarHtml(path) {
       ${brand}
       <h1 class="panel-title">${esc(PANEL_TITLE[role] || 'WORKBRIDGE')}</h1>
       <div class="panel-tools">
+        ${panelShare(role, path)}
         ${bellHtml()}
         ${langSwitcher()}
         <a href="#/account" class="${active('#/account')} hide-sm">${esc(t('auth.account'))}</a>

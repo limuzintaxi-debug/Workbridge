@@ -60,7 +60,7 @@ const PANEL_LOGIN = {
   owner: '#/owner/signin'
 };
 
-function shareButton(path) {
+export function shareButton(path) {
   // Views pass either '#/business' or '/business', so strip an optional hash and
   // any leading slashes before reading the panel segment.
   const panel = String(path || '')
@@ -72,8 +72,21 @@ function shareButton(path) {
   return `<button type="button" class="btn btn-ghost btn-sm" data-share-panel="${panel}" data-share-url="${target}">Share link</button>`;
 }
 
+/**
+ * The Worker and Business panels show this same Share link beside their panel
+ * heading in the authenticated header (topbarHtml in app.js), so the page body
+ * must not render a second copy of it.
+ */
+export function shareMovedToHeader(path) {
+  const panel = String(path || '')
+    .replace(/^#/, '')
+    .replace(/^\/+/, '')
+    .split('/')[0];
+  return panel === 'worker' || panel === 'business';
+}
+
 export function panelShell({ title, subtitle, tabs, path, body, actions }) {
-  const share = shareButton(path);
+  const share = shareMovedToHeader(path) ? '' : shareButton(path);
   // Header actions (a panel's primary shortcut) sit on the same row as Share
   // link, so they are reachable without scrolling to the end of the page.
   const headActions = [actions, share].filter(Boolean).join('');
