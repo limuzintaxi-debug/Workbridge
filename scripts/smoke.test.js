@@ -558,7 +558,9 @@ try {
     const expiresIn = new Date(issued.json.expires_at).getTime() - Date.now();
     assert.ok(expiresIn > 25 * 60000 && expiresIn <= 31 * 60000, 'the link expires after 30 minutes');
 
-    const token = new URL(issued.json.reset_url, BASE).searchParams.get('token');
+    // The link points at the hash router, so the token lives in the fragment.
+    const fragment = new URL(issued.json.reset_url, BASE).hash;
+    const token = new URLSearchParams(fragment.split('?')[1] || '').get('token');
     assert.ok(token, 'the reset link must carry a token');
 
     const bogus = await anon.post('/api/auth/reset-password', {
