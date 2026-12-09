@@ -152,6 +152,16 @@ small { color: var(--muted); }
   padding: 8px 12px; font-size: 0.9rem; color: var(--muted);
 }
 .feature-list li strong { color: var(--navy); }
+
+/* Landing page only: compact header block, names without descriptions. */
+.hero-compact { padding: 6px 14px 2px; }
+.hero-compact .hero-logo { width: 84px; margin: 0 auto 4px; }
+.hero-compact .hero-title { font-size: 1.7rem; letter-spacing: 0.14em; margin: 0 0 2px; }
+.hero-compact .org-name { margin: 0 auto 8px; font-size: 1rem; }
+.hero-compact .feature-list { margin: 4px auto 0; }
+.hero-compact .feature-list li { color: var(--navy); font-weight: 600; }
+.hero-compact + .panel-stack { margin-top: 10px; }
+.hero-compact + .panel-stack .auth-section h2 { margin: 0 0 10px; }
 .panel-stack { display: grid; gap: 14px; max-width: 620px; margin: 18px auto 0; padding: 0 14px; }
 .auth-section {
   background: #fff; border: 2px solid var(--line); border-radius: 18px;

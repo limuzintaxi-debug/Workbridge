@@ -14,28 +14,25 @@ const SUPPORT_EMAIL = 'Limuzin@196vip.si';
 // account sections, in the order Worker, Business, Admin.
 export async function homeView(ctx) {
   const html = `
-  <section class="hero">
-    <img class="hero-logo" src="/assets/logo.png?v=4" alt="WORKBRIDGE logo" width="150" height="150" />
+  <section class="hero hero-compact">
+    <img class="hero-logo" src="/assets/logo.png?v=4" alt="WORKBRIDGE logo" width="84" height="84" />
     <h1 class="hero-title">WORKBRIDGE</h1>
-    <p class="org-name">WorkBridge Business Organization</p>
-    <p class="hero-sub">Connecting Workers, Businesses &amp; Support Organizations</p>
+    <h2 class="org-name">WorkBridge Business Organization</h2>
     <ul class="feature-list">
-      <li><strong>Bookings</strong> — send a booking in one simple step.</li>
-      <li><strong>Agreements</strong> — written terms signed on screen by both parties.</li>
-      <li><strong>Invoice Maker</strong> — serial number, VAT and total, ready to save or print.</li>
-      <li><strong>Institutional &amp; Social Support</strong> — approved organizations, shown by name only.</li>
-      <li><strong>Book a Car</strong> — Small Car, Go, Business or VIP.</li>
-      <li><strong>Find Work</strong> — open listings with their age and status.</li>
-      <li><strong>Find Worker</strong> — search workers by skill and city.</li>
-      <li><strong>Discounts</strong> — electronic shops with discounted products.</li>
-      <li><strong>Mall</strong> — vehicles to buy &amp; sell, and electronics shops.</li>
+      <li>Bookings</li>
+      <li>Agreements</li>
+      <li>Invoice Maker</li>
+      <li>Institutional &amp; Social Support</li>
+      <li>Book a Car</li>
+      <li>Find Work</li>
+      <li>Find Worker</li>
+      <li>Discount Mall</li>
     </ul>
   </section>
 
   <div class="panel-stack">
     <section class="auth-section" id="worker-section">
       <h2>WORKER</h2>
-      <p>Find work, apply to listings, sign agreements and create invoices.</p>
       <div class="btn-row">
         <a class="btn btn-primary" href="#/worker/signup">Worker Sign Up</a>
         <a class="btn btn-ghost" href="#/worker/signin">Worker Sign In</a>
@@ -44,7 +41,6 @@ export async function homeView(ctx) {
 
     <section class="auth-section" id="business-section">
       <h2>BUSINESS</h2>
-      <p>Post work, find workers, create agreements and issue invoices.</p>
       <div class="btn-row">
         <a class="btn btn-navy" href="#/business/signup">Business Sign Up</a>
         <a class="btn btn-ghost" href="#/business/signin">Business Sign In</a>
@@ -53,7 +49,6 @@ export async function homeView(ctx) {
 
     <section class="auth-section" id="admin-section">
       <h2>ADMIN</h2>
-      <p>Administrator accounts are reviewed and approved by the platform owner. There is no public administrator registration.</p>
       <div class="btn-row">
         <a class="btn btn-ghost" href="#/admin-apply">Admin Sign Up</a>
         <a class="btn btn-ghost" href="#/admin/signin">Admin Sign In</a>
@@ -220,6 +215,7 @@ export async function adminSigninView(ctx) {
         <button class="btn btn-navy btn-block" type="submit">Sign in as administrator</button>
       </form>
       <div class="btn-row" style="margin-top:12px">
+        <a class="link-quiet" href="#/reset-password?admin=1">Forgot Password?</a>
         <a class="link-quiet" href="#/admin/recover">Owner password recovery</a>
         <a class="link-quiet" href="#/">Back to home</a>
       </div>

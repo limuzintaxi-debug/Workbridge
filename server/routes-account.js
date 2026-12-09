@@ -182,7 +182,11 @@ router.post('/auth/reset-password', async (req, res) => {
       user.session_epoch = (user.session_epoch || 0) + 1;
       persist();
     }
-    return res.json({ ok: true, message: 'Password updated. You can sign in now.' });
+    return res.json({
+      ok: true,
+      message: 'Password updated. You can sign in now.',
+      role: user ? user.role : null
+    });
   }
 
   const token = str(body.token, 200);
@@ -202,7 +206,11 @@ router.post('/auth/reset-password', async (req, res) => {
   record.used_at = nowIso();
   audit(user.id, 'auth.password_reset', user.email);
   persist();
-  return res.json({ ok: true, message: 'Password updated. You can sign in now.' });
+  return res.json({
+    ok: true,
+    message: 'Password updated. You can sign in now.',
+    role: user.role
+  });
 });
 
 router.patch('/auth/password', requireRole('worker', 'business', 'admin'), (req, res) => {

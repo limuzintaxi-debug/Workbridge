@@ -10,6 +10,9 @@ import { t } from '../i18n.js';
 export async function resetPasswordView(ctx) {
   const token = ctx.query.get('token') || '';
   const email = ctx.query.get('email') || '';
+  // Administrator recovery reuses the same single-use token flow, but its
+  // wording never confirms whether an administrator account exists.
+  const adminMode = ctx.query.get('admin') === '1';
 
   if (token) {
     const html = `<div class="container" style="max-width:560px">
@@ -41,12 +44,21 @@ export async function resetPasswordView(ctx) {
           const button = form.querySelector('button[type="submit"]');
           busy(button, true, 'Saving…');
           try {
-            await api.post('/auth/reset-password', { token, password: values.password });
+            const res = await api.post('/auth/reset-password', { token, password: values.password });
             document.getElementById('reset-result').innerHTML =
               '<div class="notice notice-navy">Password updated. You can now sign in.</div>';
             toast('Password updated', 'success');
+            // Administrators return to the administrator sign-in screen; the
+            // worker and business destinations are unchanged.
+            const role = (res && res.role) || '';
+            const target =
+              role === 'owner' || role === 'admin'
+                ? '#/admin/signin'
+                : role === 'business'
+                  ? '#/business/signin'
+                  : '#/worker/signin';
             setTimeout(() => {
-              location.hash = '#/worker/signin';
+              location.hash = target;
             }, 1200);
           } catch (error) {
             toast(error.message, 'error');
@@ -59,20 +71,28 @@ export async function resetPasswordView(ctx) {
 
   const html = `<div class="container" style="max-width:560px">
     <div class="card">
-      <h1>${esc(t('auth.resetTitle'))}</h1>
-      <p class="muted">${esc(t('auth.resetSent'))}</p>
+      <h1>${esc(adminMode ? 'Administrator password recovery' : t('auth.resetTitle'))}</h1>
+      <p class="muted">${esc(
+        adminMode
+          ? 'Enter the email registered to the administrator account. If it matches, a single-use reset link valid for 30 minutes is emailed to that address.'
+          : t('auth.resetSent')
+      )}</p>
       <form id="forgot-form" novalidate>
         <div class="field"><label for="email">${esc(t('auth.email'))}</label>
           <input id="email" name="email" type="email" required value="${esc(email)}" autocomplete="email" /></div>
         <button class="btn btn-navy btn-block" type="submit">${esc(t('auth.resetSend'))}</button>
       </form>
       <div id="forgot-result" style="margin-top:10px"></div>
-      <div class="btn-row" style="margin-top:12px"><a class="link-quiet" href="#/">Back to home</a></div>
+      <div class="btn-row" style="margin-top:12px">${
+        adminMode
+          ? '<a class="link-quiet" href="#/admin/signin">Back to administrator sign in</a>'
+          : '<a class="link-quiet" href="#/">Back to home</a>'
+      }</div>
     </div>
   </div>`;
 
   return {
-    title: t('auth.resetTitle'),
+    title: adminMode ? 'Administrator password recovery' : t('auth.resetTitle'),
     html,
     mount() {
       const form = document.getElementById('forgot-form');
@@ -86,7 +106,22 @@ export async function resetPasswordView(ctx) {
           const typedEmail = String(formObject(form).email || '').trim();
           // A green message is only shown when the server confirms an email was
           // actually handed to the provider. Anything else states the real reason.
-          if (res.email_sent) {
+          if (adminMode) {
+            // Administrator recovery answers the same way whether or not the
+            // address belongs to an administrator account.
+            const neutral = `If an administrator account uses <strong>${esc(
+              typedEmail
+            )}</strong>, a reset link has been sent to that address. It works once and expires in 30 minutes.`;
+            if (res.email_sent || !res.delivery_error) {
+              box.innerHTML = `<div class="notice">${neutral}</div>`;
+              toast('Reset request received', 'success');
+            } else {
+              box.innerHTML = `<div class="notice" style="border-color:#c62828;color:#c62828">${esc(
+                res.message || 'The reset email could not be delivered.'
+              )}</div>`;
+              toast('Reset email could not be delivered', 'error');
+            }
+          } else if (res.email_sent) {
             box.innerHTML = `<div class="notice">Reset link sent to <strong>${esc(
               typedEmail
             )}</strong>. It works once and expires in 30 minutes. If it does not arrive within a few minutes, check the spam folder.</div>`;
@@ -103,7 +138,7 @@ export async function resetPasswordView(ctx) {
             )}</div>`;
             toast(failed ? 'Reset email could not be delivered' : 'Check the message below', failed ? 'error' : 'info');
           }
-          if (res.reset_url) {
+          if (!adminMode && res.reset_url) {
             box.innerHTML += `<p class="sig-hint">Development helper — open your reset link: <a href="${esc(
               res.reset_url
             )}">${esc(res.reset_url)}</a></p>`;
