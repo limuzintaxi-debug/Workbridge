@@ -66,12 +66,37 @@ async function overview(ctx) {
   const openRides = rideOpen
     ? ((rideRes && rideRes.bookings) || []).filter((booking) => booking.status === 'open')
     : [];
+  // The dashboard boxes carry real content: the newest open work opportunity,
+  // the newest discount item and the newest car for sale in the Mall.
+  const [mallProductsRes, mallVehiclesRes, latestJobsRes] = await Promise.all([
+    api.get('/mall/products').catch(() => ({ products: [] })),
+    api.get('/mall/vehicles').catch(() => ({ vehicles: [] })),
+    api.get('/jobs?status=open').catch(() => ({ jobs: [] }))
+  ]);
+  const latestJob = (latestJobsRes.jobs || [])[0] || null;
+  const latestDiscount =
+    (mallProductsRes.products || []).find((p) => p.discount && Number(p.discounted_price) > 0) ||
+    (mallProductsRes.products || [])[0] ||
+    null;
+  const latestVehicle = (mallVehiclesRes.vehicles || [])[0] || null;
   const apps = appsRes.applications || [];
   const profile = ctx.user.profile || {};
   const commission = (metaRes && metaRes.commission) || { enabled: false, rate: 0, payer: 'business' };
 
   const body = `
-    ${dashBoxes({ role: 'worker', rideOpen })}
+    ${dashBoxes({
+      role: 'worker',
+      rideOpen,
+      rideCount: openRides.length,
+      rideHref:
+        openRides.length === 1
+          ? `#/worker/ride-bookings/${openRides[0].id}`
+          : '#/worker/ride-bookings',
+      job: latestJob,
+      jobHref: latestJob ? `#/worker/jobs/${latestJob.id}` : '',
+      product: latestDiscount,
+      vehicle: latestVehicle
+    })}
     <div class="split">
       <div>
         <div class="card">
@@ -87,19 +112,6 @@ async function overview(ctx) {
             <a class="btn btn-ghost" href="#/worker/jobs">Find work</a>
           </div>
         </div>
-        ${
-          openRides.length
-            ? `<div class="btn-row" style="margin-bottom:16px">
-                 <a class="btn btn-navy" href="${
-                   openRides.length === 1
-                     ? `#/worker/ride-bookings/${esc(openRides[0].id)}`
-                     : '#/worker/ride-bookings'
-                 }">${openRides.length} new ride booking${
-                   openRides.length === 1 ? '' : 's'
-                 } — open booking details</a>
-               </div>`
-            : ''
-        }
       </div>
       <div>
         <div class="card">
