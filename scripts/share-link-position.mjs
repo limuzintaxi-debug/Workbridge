@@ -234,10 +234,13 @@ try {
   await step('Mall page does not gain a second Share link', async () => {
     const page = await signIn('#/worker/signin', WORKER);
     await page.goto(`${BASE}/#/mall?tab=shops`, { waitUntil: 'networkidle' });
-    // The mall view loads its own data after the hash change; wait for its own
-    // heading so the measurement is not taken against the worker dashboard.
+    // The worker dashboard also mentions "WORKBRIDGE MALL", so wait for the mall
+    // route itself: the hash must be the mall route and its own heading rendered.
     await page.waitForFunction(
-      () => document.body.innerText.toUpperCase().includes('WORKBRIDGE MALL'),
+      () => {
+        const heading = document.querySelector('.section-head h1, h1.panel-title');
+        return location.hash.startsWith('#/mall') && !!heading && heading.textContent.toUpperCase().includes('MALL');
+      },
       null,
       { timeout: 20000 }
     );
