@@ -7,12 +7,12 @@ import { initLang, t, langSwitcher, applyDirection, bindLangSwitcher } from './i
 import { bellHtml, initNotifications } from './notify.js?v=28';
 import { initChatPopup } from './chat-popup.js?v=1';
 import * as pub from './views/public.js?v=26';
-import * as worker from './views/worker.js?v=26';
+import * as worker from './views/worker.js?v=27';
 import * as business from './views/business.js?v=27';
 import * as admin from './views/admin.js?v=24';
 import * as docs from './views/docs.js?v=23';
 import * as account from './views/account.js?v=24';
-import * as ride from './views/ride.js?v=23';
+import * as ride from './views/ride.js?v=24';
 import * as mall from './views/mall.js?v=31';
 import * as owner from './views/owner.js?v=27';
 import * as bookings from './views/bookings.js?v=27';
@@ -263,6 +263,14 @@ async function route(path, parts, query) {
   // owner can authenticate without going through the admin login page.
   if (path === '/owner/signin') return pub.ownerSigninView(ctx);
   if (path === '/admin/recover') return pub.adminRecoverView(ctx);
+  // One ride booking opened from the dashboard listings box. The details page
+  // carries the accept action, so the box itself stays a short summary.
+  if (parts[0] === 'worker' && parts[1] === 'ride-bookings' && parts[2])
+    return (
+      guard('worker', ctx) ||
+      (!rideBookingOpen() ? { redirect: '#/worker' } : null) ||
+      (bookingsOn() ? ride.workerRideDetailView(ctx, parts[2]) : bookings.specialServicesView(ctx))
+    );
   if (path === '/worker/ride-bookings')
     return (
       guard('worker', ctx) ||
