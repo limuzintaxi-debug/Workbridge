@@ -211,6 +211,7 @@ try {
     const page = await signIn('#/worker/signin', WORKER);
     await page.goto(`${BASE}/#/worker/jobs`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.panel-head-row .panel-tools [data-share-url]', { timeout: 20000 });
+    await page.waitForTimeout(600);
     await expectMovedToHeading(page, 'WORKER', '#/worker/signin');
     await page.context().close();
   });
@@ -225,6 +226,7 @@ try {
     const page = await signIn('#/business/signin', BUSINESS);
     await page.goto(`${BASE}/#/business/invoices`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.panel-head-row .panel-tools [data-share-url]', { timeout: 20000 });
+    await page.waitForTimeout(600);
     await expectMovedToHeading(page, 'BUSINESS', '#/business/signin');
     await page.context().close();
   });
@@ -232,6 +234,13 @@ try {
   await step('Mall page does not gain a second Share link', async () => {
     const page = await signIn('#/worker/signin', WORKER);
     await page.goto(`${BASE}/#/mall?tab=shops`, { waitUntil: 'networkidle' });
+    // The mall view loads its own data after the hash change; wait for its own
+    // heading so the measurement is not taken against the worker dashboard.
+    await page.waitForFunction(
+      () => document.body.innerText.toUpperCase().includes('WORKBRIDGE MALL'),
+      null,
+      { timeout: 20000 }
+    );
     const facts = await shareFacts(page);
     assert.equal(facts.total, 1, `expected exactly one Share link on the mall page, found ${facts.total}`);
     assert.equal(facts.inHeaderTools, 0, 'the mall page must not show a new header Share link');
