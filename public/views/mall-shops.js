@@ -317,6 +317,64 @@ export function shopCard(shop, { me = null, isAdmin = false } = {}) {
 
 /* ------------------------------------------------------------------- pages */
 
+/**
+ * A complete shop inside the Discount box: the shop's own details plus its
+ * last discounted product picture, name and price.
+ */
+export function discountShopCard(shop, { latest = null, me = null, isAdmin = false } = {}) {
+  const canDelete = isAdmin || (me && me.role === 'owner');
+  return `<article class="card shop-card discount-shop" data-shop="${esc(shop.id)}">
+    <div class="shop-head">
+      <div>
+        <h3 class="shop-name"><a href="#/mall?shop=${esc(shop.id)}">${esc(shop.name)}</a></h3>
+        <p class="muted shop-meta">${esc(shop.address || 'Location not given')}</p>
+        <p class="muted shop-meta">${productCount(shop)}</p>
+      </div>
+      <span class="discount-badge is-static">DISCOUNT</span>
+    </div>
+    ${
+      latest
+        ? `<div class="discount-latest">
+      <div class="product-media">
+        ${
+          latest.image
+            ? `<img src="${esc(latest.image)}" alt="${esc(
+                latest.title || 'Last product'
+              )}" loading="lazy" />`
+            : '<div class="product-media-empty">No photo</div>'
+        }
+      </div>
+      <div class="product-body">
+        <p class="muted shop-meta" style="margin:0">Last product</p>
+        <p class="product-title" style="margin:2px 0 0">${esc(latest.title || 'Product')}</p>
+        <ul class="discount-facts">
+          <li>${latest.status && latest.status !== 'published' ? 'Unavailable' : 'Available'}</li>
+          <li>Original Price: ${esc(numberText(Number(latest.original_price) || 0))}</li>
+          <li>Discount Price: ${esc(numberText(Number(latest.discounted_price) || 0))}</li>
+        </ul>
+        ${priceBlock(latest)}
+      </div>
+    </div>`
+        : ''
+    }
+    <div class="btn-row">
+      ${
+        shop.phone
+          ? `<a class="btn btn-navy btn-sm" href="tel:${esc(shop.phone)}">Call Shop</a>`
+          : ''
+      }
+      <a class="btn btn-ghost btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>
+      ${
+        canDelete
+          ? `<button type="button" class="btn btn-danger btn-sm" data-remove-shop="${esc(
+              shop.id
+            )}">Remove Shop</button>`
+          : ''
+      }
+    </div>
+  </article>`;
+}
+
 export function shopsPage({ shops = [], products = [], me = null, isAdmin = false, tabBar = '' } = {}) {
   const myShop = me ? shops.find((shop) => shop.owner_id === me.id) || null : null;
   const otherShops = myShop ? shops.filter((shop) => shop.id !== myShop.id) : shops;
@@ -333,20 +391,35 @@ export function shopsPage({ shops = [], products = [], me = null, isAdmin = fals
     myProducts.find((product) => product.discount) ||
     null;
 
-  // The Discount section shows other shops' discounted products. If no other
-  // shop has one yet, it still shows the discounted products that exist, so
-  // the section is never blank while discounted products are published.
-  const otherDiscounts = products.filter(
-    (product) => product.discount && (!myShop || product.shop_id !== myShop.id)
-  );
-  const discountProducts = (
-    otherDiscounts.length ? otherDiscounts : products.filter((product) => product.discount)
-  ).map((product) => ({
-    // Older rows may not carry the shop name, so resolve it from the shop list.
-    ...product,
-    shop_name:
-      product.shop_name || (shops.find((shop) => shop.id === product.shop_id) || {}).name || ''
-  }));
+  // The Discount box shows the COMPLETE shop that published a discount — its
+  // name, address, phone and product count — with that shop's last discounted
+  // product picture, name and price.
+  const discounted = products
+    .filter((product) => product.discount)
+    .map((product) => ({
+      // Older rows may not carry the shop name, so resolve it from the shop list.
+      ...product,
+      shop_name:
+        product.shop_name || (shops.find((shop) => shop.id === product.shop_id) || {}).name || ''
+    }));
+
+  // Products arrive newest first, so the first discounted product with a photo
+  // is the shop's last uploaded discount picture.
+  const latestDiscountOf = (shopId) =>
+    discounted.find((product) => product.shop_id === shopId && product.image) ||
+    discounted.find((product) => product.shop_id === shopId) ||
+    null;
+
+  const knownShopIds = new Set(shops.map((shop) => shop.id));
+  const discountedShopIds = new Set(discounted.map((product) => product.shop_id));
+  const otherDiscountShops = otherShops.filter((shop) => discountedShopIds.has(shop.id));
+  // If no other shop has a discount yet, still show every shop that does, so the
+  // box is never blank while discounted products are published.
+  const discountShops = otherDiscountShops.length
+    ? otherDiscountShops
+    : shops.filter((shop) => discountedShopIds.has(shop.id));
+  // A discounted product whose shop is not in the list still gets a card.
+  const discountOrphans = discounted.filter((product) => !knownShopIds.has(product.shop_id));
 
   const myShopSection = myShop
     ? `<section class="mall-section" aria-label="My Shop">
@@ -386,13 +459,33 @@ export function shopsPage({ shops = [], products = [], me = null, isAdmin = fals
         </section>
         <section class="mall-section" aria-label="Discount products">
           <h2 class="mall-h2">Discount products</h2>
-          ${productGrid(discountProducts, {
-            me,
-            isAdmin,
-            phone: phoneFor,
-            showShop: true,
-            showFacts: true
-          })}
+          ${
+            discountShops.length || discountOrphans.length
+              ? `${
+                  discountShops.length
+                    ? `<div class="shop-grid">${discountShops
+                        .map((shop) =>
+                          discountShopCard(shop, {
+                            latest: latestDiscountOf(shop.id),
+                            me,
+                            isAdmin
+                          })
+                        )
+                        .join('')}</div>`
+                    : ''
+                }${
+                  discountOrphans.length
+                    ? productGrid(discountOrphans, {
+                        me,
+                        isAdmin,
+                        phone: phoneFor,
+                        showShop: true,
+                        showFacts: true
+                      })
+                    : ''
+                }`
+              : '<div class="empty">No discounted products yet.</div>'
+          }
         </section>
       </div>
     </div>
