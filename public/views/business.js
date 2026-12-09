@@ -58,6 +58,7 @@ async function overview(ctx) {
     ])}
     ${dashBoxes({
       role: 'business',
+      workLabel: 'Post Work',
       rideOpen: !(ctx.meta && ctx.meta.ride_booking_open === false) && ctx.meta.booking_mode !== 'special_services',
       product: lastShopProduct(mallRes.products)
     })}
