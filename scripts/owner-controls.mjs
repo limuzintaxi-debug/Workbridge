@@ -141,8 +141,9 @@ try {
       body: JSON.stringify({ category: 'VIP', details: 'should be refused while closed' })
     });
     // The app's own gate answers a closed ride switch with 503 ride_booking_disabled.
-    assert.equal(blocked.status, 503, await blocked.text());
-    assert.equal((await blocked.json()).error, 'ride_booking_disabled');
+    const blockedText = await blocked.text();
+    assert.equal(blocked.status, 503, blockedText);
+    assert.equal(JSON.parse(blockedText).error, 'ride_booking_disabled');
   });
 
   await step('ride booking OFF is still in effect after a page refresh', async () => {
