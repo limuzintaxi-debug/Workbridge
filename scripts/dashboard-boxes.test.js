@@ -79,4 +79,13 @@ ok('a closed Ride Booking box no longer links to the ride page');
 assert.equal((dashBoxes().match(/class="dash-box-num"/g) || []).length, 3);
 ok('the boxes render with no product argument at all');
 
+// 8. No count boxes on the worker or business dashboard.
+import { readFileSync } from 'node:fs';
+for (const file of ['public/views/worker.js', 'public/views/business.js']) {
+  const source = readFileSync(file, 'utf8');
+  assert.ok(!source.includes('statCards('), `${file} must not render count boxes on its dashboard`);
+  assert.ok(source.includes('dashBoxes('), `${file} must render the numbered boxes`);
+}
+ok('the four count boxes are gone from the worker and business dashboards');
+
 console.log(`\n${passed} checks passed`);
