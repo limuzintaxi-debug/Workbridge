@@ -480,6 +480,33 @@ html[dir="rtl"] .split { direction: rtl; }
 .shop-stack > .shop-box { margin: 0; }
 .shop-stack .shop-phone { margin: 2px 0 8px; }
 .shop-stack .shop-slot { margin-top: 12px; }
+/* The DISCOUNT label sits beside the picture instead of covering it. */
+.media-with-badge { display: flex; align-items: stretch; gap: 6px; }
+.media-with-badge > .product-media { flex: 1 1 auto; min-width: 0; }
+.media-with-badge > .discount-badge {
+  position: static;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  padding: 6px 3px;
+  border-radius: 6px;
+}
+/* Dashboard boxes 1-3: Ride Booking, Post Work, last shop product. */
+.dash-boxes { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+.dash-box { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line, #e3e6ec); border-radius: 14px; background: #fff; color: inherit; text-decoration: none; }
+.dash-box:hover { border-color: #0b1f3b; }
+.dash-box.is-closed { opacity: 0.65; }
+.dash-box-num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #0b1f3b; color: #fff; font-size: 0.85rem; font-weight: 700; }
+.dash-box-title { font-weight: 700; }
+.dash-box-sub { font-size: 0.85rem; color: #5b6474; }
+.dash-product { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.dash-product-media { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: #f4f5f8; display: grid; place-items: center; color: #8a93a3; font-size: 0.7rem; }
+.dash-product-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dash-product-body { display: flex; flex-direction: column; font-size: 0.82rem; line-height: 1.3; }
+.dash-product-price { font-weight: 700; color: #d32029; }
+@media (max-width: 640px) { .dash-boxes { grid-template-columns: 1fr; } }
 /* Discount box: a complete shop card with its last discounted product. */
 .discount-badge.is-static { position: static; }
 .discount-latest { display: grid; gap: 10px; grid-template-columns: 128px 1fr; align-items: start; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #e3e6ec); }
