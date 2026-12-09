@@ -116,10 +116,11 @@ assert.ok(ownDiscountPart.includes('Discount Price: 250'), 'its last product pri
 assert.ok(!ownDiscountPart.includes('No discounted products yet'), 'discount box is not left empty');
 ok('Discount box is never blank while discounted products exist');
 
-// 3b. A discounted product whose shop is not in the list still gets a card.
+// 3b. A discounted product whose shop is not in the list still gets a card,
+// using the shop name stored on its own row.
 const orphan = shopsPage({
   shops: [myShop],
-  products: [products[2]],
+  products: [{ ...products[2], shop_name: 'Seiko' }],
   me
 });
 const orphanPart = orphan.split('aria-label="Discount products"')[1] || '';
