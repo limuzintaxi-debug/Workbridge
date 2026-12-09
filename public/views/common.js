@@ -177,28 +177,15 @@ export function statCards(entries) {
     .join('')}</div>`;
 }
 
-/** The newest shop product, preferring a discounted one that has a picture. */
-export function lastShopProduct(products = []) {
-  const list = (products || []).filter(Boolean);
-  const withPhoto = list.filter((product) => product.image);
-  return (
-    withPhoto.find((product) => product.discount) ||
-    withPhoto[0] ||
-    list.find((product) => product.discount) ||
-    list[0] ||
-    null
-  );
-}
-
-function priceText(value) {
-  return Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
-}
-
 /**
  * The three dashboard boxes in the requested order:
- *   1 Ride Booking · 2 Post Work · 3 last product of a shop (picture + discount price)
+ *   1 Ride Booking · 2 Post Work · 3 Mall
+ *
+ * Every box is a plain button. Nothing is previewed inside a box — no product
+ * photo, no price and no listing — so the dashboard stays a button screen and
+ * the content is opened only after the button is pressed.
  */
-export function dashBoxes({ role = 'worker', rideOpen = true, product = null, workLabel = '' } = {}) {
+export function dashBoxes({ role = 'worker', rideOpen = true, workLabel = '' } = {}) {
   const isBusiness = role === 'business';
   // Each panel names its own work box; the shared helper only supplies the default.
   const workTitle = workLabel || (isBusiness ? 'Post Work' : 'Find Work');
@@ -216,29 +203,10 @@ export function dashBoxes({ role = 'worker', rideOpen = true, product = null, wo
       <span class="dash-box-sub">Ride booking is closed by the admin right now.</span>
     </div>`;
 
-  const productBox = product
-    ? `<a class="dash-box dash-box-product" href="#/mall?tab=shops" data-box="3-last-product">
+  const mallBox = `<a class="dash-box" href="#/mall?tab=shops" data-box="3-last-product">
       <span class="dash-box-num">3</span>
-      <span class="dash-box-title">Last product</span>
-      <span class="dash-product">
-        <span class="dash-product-media">${
-          product.image
-            ? `<img src="${esc(product.image)}" alt="${esc(product.title || 'Product')}" loading="lazy" />`
-            : 'No photo'
-        }</span>
-        <span class="dash-product-body">
-          <strong>${esc(product.title || 'Product')}</strong>
-          ${product.shop_name ? `<span class="muted">${esc(product.shop_name)}</span>` : ''}
-          <span class="dash-product-price">Discount Price: ${esc(
-            priceText(product.discounted_price)
-          )}</span>
-        </span>
-      </span>
-    </a>`
-    : `<a class="dash-box" href="#/mall?tab=shops" data-box="3-last-product">
-      <span class="dash-box-num">3</span>
-      <span class="dash-box-title">Last product</span>
-      <span class="dash-box-sub">No shop product yet — open the Mall to add one.</span>
+      <span class="dash-box-title">Mall</span>
+      <span class="dash-box-sub">Open the Mall for vehicles and shop products</span>
     </a>`;
 
   return `<div class="dash-boxes">
@@ -252,6 +220,6 @@ export function dashBoxes({ role = 'worker', rideOpen = true, product = null, wo
         isBusiness ? 'Post a work opportunity for workers' : 'Browse open work and apply'
       }</span>
     </a>
-    ${productBox}
+    ${mallBox}
   </div>`;
 }
