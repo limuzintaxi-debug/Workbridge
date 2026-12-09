@@ -128,8 +128,8 @@ async function seed() {
   assert.equal(business.status, 201, `business register failed: ${await business.text()}`);
 }
 
-async function signIn(signinPath, account) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+async function signIn(signinPath, account, viewport = { width: 390, height: 844 }) {
+  const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   await page.goto(`${BASE}/${signinPath}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('input[name=email]', { timeout: 20000 });
@@ -145,10 +145,12 @@ async function shareFacts(page) {
     const all = [...document.querySelectorAll('[data-share-url]')];
     const button = all[0];
     const title = document.querySelector('h1.panel-title');
+    const headRow = document.querySelector('.panel-head-row');
     const container = document.querySelector('.container');
     const box = (el) => (el ? el.getBoundingClientRect() : null);
     const b = box(button);
     const t = box(title);
+    const h = box(headRow);
     const c = box(container);
     return {
       total: all.length,
@@ -160,12 +162,13 @@ async function shareFacts(page) {
       panel: button ? button.getAttribute('data-share-panel') : null,
       heading: title ? title.textContent.trim() : null,
       sameRowAsHeading: !!(b && t) && Math.abs(b.top + b.height / 2 - (t.top + t.height / 2)) < 30,
+      insideHeadingBlock: !!(b && h) && b.top >= h.top - 2 && b.bottom <= h.bottom + 2,
       abovePageContent: !!(b && c) && b.top < c.top
     };
   });
 }
 
-async function expectMovedToHeading(page, headingWord, target) {
+async function expectMovedToHeading(page, headingWord, target, { sameRow = false } = {}) {
   const facts = await shareFacts(page);
   assert.equal(facts.total, 1, `expected exactly one Share link, found ${facts.total}`);
   assert.equal(facts.inHeaderTools, 1, 'the Share link must sit in the header tools beside the panel heading');
@@ -174,8 +177,9 @@ async function expectMovedToHeading(page, headingWord, target) {
   assert.equal(facts.className, 'btn btn-ghost btn-sm', 'the button design/classes must not change');
   assert.equal(facts.target, target, 'the sharing link must not change');
   assert.ok(facts.heading && facts.heading.toUpperCase().includes(headingWord), `expected the ${headingWord} heading, saw "${facts.heading}"`);
-  assert.ok(facts.sameRowAsHeading, 'the Share link must sit on the same row as the panel heading');
+  assert.ok(facts.insideHeadingBlock, 'the Share link must sit inside the panel heading block');
   assert.ok(facts.abovePageContent, 'the Share link must be at the top, above the page content');
+  if (sameRow) assert.ok(facts.sameRowAsHeading, 'the Share link must sit on the same row as the panel heading');
 }
 
 try {
@@ -184,6 +188,18 @@ try {
   await waitForServer();
   await seed();
   browser = await chromium.launch();
+
+  await step('Worker Panel (desktop): Share link sits on the heading row beside WORKER PANEL', async () => {
+    const page = await signIn('#/worker/signin', WORKER, { width: 1280, height: 900 });
+    await expectMovedToHeading(page, 'WORKER', '#/worker/signin', { sameRow: true });
+    await page.context().close();
+  });
+
+  await step('Business Panel (desktop): Share link sits on the heading row beside BUSINESS PANEL', async () => {
+    const page = await signIn('#/business/signin', BUSINESS, { width: 1280, height: 900 });
+    await expectMovedToHeading(page, 'BUSINESS', '#/business/signin', { sameRow: true });
+    await page.context().close();
+  });
 
   await step('Worker Panel: Share link sits beside the WORKER PANEL heading', async () => {
     const page = await signIn('#/worker/signin', WORKER);
