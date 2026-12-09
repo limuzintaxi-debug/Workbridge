@@ -513,7 +513,6 @@ export async function prepareImage(file) {
   const shrunk = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
   return shrunk.startsWith('data:image/') ? shrunk : dataUrl;
 }
-
 /* ------------------------------------------------------------------- mount */
 
 /** Wire the shop forms. Called from the Mall view's mount(). */
@@ -600,20 +599,30 @@ export function mountShops(ctx, { shopId = null } = {}) {
 
   const productForm = document.getElementById('product-form');
   if (productForm) {
-    // Choosing a file must show the photo before anything is saved.
-    const photoInput = productForm.querySelector('input[type="file"]');
+    // Two sources for the same photo: the gallery picker and the camera.
+    // Choosing either one previews it before anything is saved.
+    const photoInputs = [
+      productForm.querySelector('#product-photo'),
+      productForm.querySelector('#product-camera')
+    ].filter(Boolean);
     const preview = productForm.querySelector('#product-preview');
     let pendingImage = null;
 
-    if (photoInput) {
-      photoInput.addEventListener('change', async () => {
-        const file = photoInput.files && photoInput.files[0];
-        pendingImage = null;
-        if (preview) {
-          preview.hidden = true;
-          const img = preview.querySelector('img');
-          if (img) img.removeAttribute('src');
-        }
+    const clearPreview = () => {
+      pendingImage = null;
+      if (preview) {
+        preview.hidden = true;
+        const img = preview.querySelector('img');
+        if (img) img.removeAttribute('src');
+      }
+    };
+
+    for (const input of photoInputs) {
+      input.addEventListener('change', async () => {
+        const file = input.files && input.files[0];
+        clearPreview();
+        // Only one source may hold a photo, so the saved image is unambiguous.
+        for (const other of photoInputs) if (other !== input) other.value = '';
         if (!file) return;
         try {
           pendingImage = await prepareImage(file);
@@ -624,7 +633,7 @@ export function mountShops(ctx, { shopId = null } = {}) {
           }
           toast('Image ready.', 'ok');
         } catch (error) {
-          photoInput.value = '';
+          input.value = '';
           toast(error.message, 'error');
         }
       });
@@ -665,7 +674,8 @@ export function mountShops(ctx, { shopId = null } = {}) {
       }
       busy(submit, true, 'Publishing…');
       try {
-        const image = pendingImage || (await prepareImage(photoInput && photoInput.files[0]));
+        const chosen = photoInputs.find((input) => input.files && input.files[0]) || null;
+        const image = pendingImage || (chosen ? await prepareImage(chosen.files[0]) : null);
         await api.post('/mall/products', {
           shop_id: targetShop,
           title: productForm.title.value.trim(),
