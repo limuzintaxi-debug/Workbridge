@@ -1,11 +1,12 @@
 /**
  * WORKBRIDGE MALL — shop photos and discount section test.
  *
- * Pins the three requested changes:
+ * Pins the requested changes:
  *   1. My Shop shows the latest uploaded DISCOUNTED product picture.
- *   2. The Discount box shows the COMPLETE shop (name, address, phone) with
- *      its last discounted product name, price and picture, and is never
- *      blank while discounted products exist.
+ *   2. The Discount box is ONE box: every shop with a discount is stacked
+ *      downwards inside it with its complete details (name, address, phone),
+ *      its last discounted product name, price and picture, and the Upload
+ *      Picture button with its gallery/camera form inside the same box.
  *   3. The product form offers a gallery picker and a camera capture input.
  *
  * Run: node scripts/mall-shop-photos.test.js
@@ -97,11 +98,34 @@ assert.ok(discountPart.includes('Swiss Rick Watch'), 'discount box shows the las
 assert.ok(discountPart.includes('Original Price: 900'), 'discount box shows the original price');
 assert.ok(discountPart.includes('Discount Price: 150'), 'discount box shows the discount price');
 assert.ok(discountPart.includes(`src="${PHOTO}"`), 'discount box shows the last product picture');
-assert.ok(
-  !discountPart.includes('My Discounted Buds'),
-  "discount box shows other shops' products, not the viewer's own"
-);
 ok('Discount box shows the full shop with its last product name, price and picture');
+
+// 2b. One Discount box: every discount shop is stacked downwards inside it, the
+// viewer's own shop first, and the upload controls live inside that same box.
+assert.ok(/class="discount-box"/.test(discountPart), 'the discount shops share one box');
+const cardsInBox = (discountPart.match(/class="[^"]*discount-shop[^"]*"/g) || []).length;
+assert.equal(cardsInBox, 2, 'both shops with a discount are inside the same box');
+assert.ok(
+  discountPart.indexOf('data-shop="s1"') < discountPart.indexOf('data-shop="s2"'),
+  'my own shop is stacked first and the other shop follows below it'
+);
+assert.ok(
+  /data-add-product="s1"[^>]*>Upload Picture</.test(discountPart),
+  'the Upload Picture button sits inside the discount box'
+);
+assert.ok(
+  /data-product-slot[\s\S]*id="product-form"/.test(discountPart),
+  'the upload form opens inside the same box'
+);
+assert.ok(
+  /id="product-photo"[\s\S]*capture="environment"/.test(discountPart),
+  'the upload form keeps the gallery picker and the camera inside the box'
+);
+assert.ok(
+  !discountPart.includes('data-add-product="s2"'),
+  "another owner's shop shows no upload button"
+);
+ok('The Discount box stacks every shop downwards with the upload button inside it');
 
 // 3. Never blank while discounted products exist (no other shop has any product).
 const ownOnly = shopsPage({
