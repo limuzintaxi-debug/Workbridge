@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { esc, toast, busy, formObject, ageBadge, pill, money, fmtDate, fmtDateTime, empty } from '../ui.js';
-import { panelShell, jobCard, options, institutionsCard, statCards, invoiceList } from './common.js';
+import { panelShell, jobCard, options, institutionsCard, statCards, invoiceList, dashBoxes, lastShopProduct } from './common.js';
 
 const TABS = [
   ['#/worker', 'Dashboard'],
@@ -28,14 +28,15 @@ async function approvedInstitutions() {
 }
 
 async function overview(ctx) {
-  const [jobsRes, appsRes, agrRes, invRes, notifRes, institutions, metaRes] = await Promise.all([
+  const [jobsRes, appsRes, agrRes, invRes, notifRes, institutions, metaRes, mallRes] = await Promise.all([
     api.get('/jobs?status=open'),
     api.get('/applications'),
     api.get('/agreements'),
     api.get('/invoices'),
     api.get('/notifications'),
     approvedInstitutions(),
-    api.get('/meta')
+    api.get('/meta'),
+    api.get('/mall/products').catch(() => ({ products: [] }))
   ]);
   const jobs = jobsRes.jobs || [];
   const apps = appsRes.applications || [];
@@ -49,18 +50,11 @@ async function overview(ctx) {
       ['Agreements', (agrRes.agreements || []).length],
       ['Invoices', (invRes.invoices || []).length]
     ])}
-    <div class="card quick-actions">
-      <h3>Work Booking, Ride Booking &amp; Mall</h3>
-      <div class="btn-row">
-        <a class="btn btn-navy" href="#/worker/jobs">Work Booking — find work</a>
-        ${
-          ctx.meta && ctx.meta.ride_booking_open === false
-            ? ''
-            : '<a class="btn btn-primary" href="#/worker/ride-bookings">Ride Booking</a>'
-        }
-        <a class="btn btn-ghost" href="#/mall?tab=shops">WORKBRIDGE MALL</a>
-      </div>
-    </div>
+    ${dashBoxes({
+      role: 'worker',
+      rideOpen: !(ctx.meta && ctx.meta.ride_booking_open === false),
+      product: lastShopProduct(mallRes.products)
+    })}
     <div class="split">
       <div>
         <div class="card">
