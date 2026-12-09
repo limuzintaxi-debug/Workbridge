@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { esc, toast, busy, formObject, pill, money, fmtDate, empty, ageBadge } from '../ui.js';
-import { panelShell, jobCard, options, statCards, invoiceList, dashBoxes, lastShopProduct } from './common.js';
+import { panelShell, jobCard, options, statCards, invoiceList, dashBoxes } from './common.js';
 
 // The primary ride action sits in the dashboard header beside Share link, so it
 // is reachable without scrolling to the bottom of the page. When the owner (or an
@@ -36,13 +36,12 @@ async function ownJobs() {
 }
 
 async function overview(ctx) {
-  const [jobsRes, appsRes, agrRes, invRes, metaRes, mallRes] = await Promise.all([
+  const [jobsRes, appsRes, agrRes, invRes, metaRes] = await Promise.all([
     api.get('/jobs?status=all'),
     api.get('/applications'),
     api.get('/agreements'),
     api.get('/invoices'),
-    api.get('/meta'),
-    api.get('/mall/products').catch(() => ({ products: [] }))
+    api.get('/meta')
   ]);
   const commission = (metaRes && metaRes.commission) || { enabled: false, rate: 0, payer: 'business' };
   const mine = (jobsRes.jobs || []).filter((job) => job.business.id === ctx.user.id);
@@ -59,8 +58,7 @@ async function overview(ctx) {
     ${dashBoxes({
       role: 'business',
       workLabel: 'Post Work',
-      rideOpen: !(ctx.meta && ctx.meta.ride_booking_open === false) && ctx.meta.booking_mode !== 'special_services',
-      product: lastShopProduct(mallRes.products)
+      rideOpen: !(ctx.meta && ctx.meta.ride_booking_open === false) && ctx.meta.booking_mode !== 'special_services'
     })}
     <div class="btn-row" style="margin-bottom:16px">
       <a class="btn btn-ghost btn-sm" href="#/business/jobs">My work listings</a>
@@ -69,19 +67,29 @@ async function overview(ctx) {
     </div>
     <div class="split">
       <div class="card">
-        <div class="section-head"><h2>My listings</h2><a class="link-quiet" href="#/business/jobs">Manage</a></div>
-        <div class="list-stack">
-          ${mine.slice(0, 4).map((job) => jobCard(job, `<a class="btn btn-ghost btn-sm" href="#/business/jobs/${esc(job.id)}">Applicants (${job.application_count})</a>`)).join('') || empty('You have not posted a listing yet.')}
+        <div class="section-head"><h2>My listings</h2></div>
+        <p class="muted" style="margin:0 0 10px">${
+          mine.length
+            ? `${mine.length} listing${mine.length === 1 ? '' : 's'} posted. Open your listings to manage them.`
+            : 'You have not posted a listing yet.'
+        }</p>
+        <div class="btn-row">
+          <a class="btn btn-navy" href="#/business/jobs">My work listings</a>
+          <a class="btn btn-ghost" href="#/business/agreements">Agreements</a>
         </div>
       </div>
       <div>
         <div class="card">
-          <h3>Newest applications</h3>
-          ${
-            apps.slice(0, 4).map((a) => `<p style="margin-bottom:8px"><strong>${esc(a.worker_name)}</strong> — ${esc(a.job_title)}<br /><span class="muted">${esc(fmtDate(a.created_at))} · ${esc(a.status)}</span></p>`).join('') ||
-            '<p class="muted">No applications yet.</p>'
-          }
-          <a class="link-quiet" href="#/business/applications">All applications</a>
+          <h3>Applications</h3>
+          <p class="muted" style="margin:0 0 10px">${
+            apps.length
+              ? `${apps.length} application${apps.length === 1 ? '' : 's'} received, ${pendingApps.length} awaiting review.`
+              : 'No applications yet.'
+          }</p>
+          <div class="btn-row">
+            <a class="btn btn-navy" href="#/business/applications">View applications</a>
+            <a class="btn btn-ghost" href="#/business/workers">Find workers</a>
+          </div>
         </div>
         <div class="card">
           <h3>Company profile</h3>
