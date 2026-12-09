@@ -9,84 +9,56 @@ import { options, institutionsCard } from './common.js';
 const PANEL_HOME = { worker: '#/worker', business: '#/business', admin: '#/admin', owner: '#/owner' };
 const SUPPORT_EMAIL = 'Limuzin@196vip.si';
 
-// With the owner's "Special Feature" switch active the public booking entry is
-// removed entirely rather than relabelled, so no dead link remains on the home
-// page. The route itself is redirected too, so an old link cannot reach it.
-function homeBookingCard(ctx) {
-  if (ctx && ctx.meta) {
-    if (ctx.meta.booking_mode === 'special_services') return '';
-    // The owner can close ride booking on its own, without changing the
-    // booking button mode. A closed switch removes the entry, not the page.
-    if (ctx.meta.ride_booking_open === false) return '';
-  }
-  return `<div class="card">
-        <h3>BOOK YOUR CAR</h3>
-        <p class="muted">Small Car, Go, Business or VIP — send a booking in one simple step.</p>
-        <a class="btn btn-navy btn-sm" href="#/book-car">Book your car</a>
-      </div>`;
-}
-
+// The landing page is informational only: every feature name below is plain
+// text, never a navigation button. The only interactive elements are the three
+// account sections, in the order Worker, Business, Admin.
 export async function homeView(ctx) {
-  let institutions = [];
-  try {
-    institutions = (await api.get('/institutions')).institutions || [];
-  } catch {
-    institutions = [];
-  }
-
   const html = `
   <section class="hero">
     <img class="hero-logo" src="/assets/logo.png?v=4" alt="WORKBRIDGE logo" width="150" height="150" />
     <h1 class="hero-title">WORKBRIDGE</h1>
-    <p class="tagline">Booking • Agreement • Institutional &amp; Social Support • Invoice Maker</p>
+    <p class="org-name">WorkBridge Business Organization</p>
     <p class="hero-sub">Connecting Workers, Businesses &amp; Support Organizations</p>
-    <p class="hero-actions">Find Work • Make Agreements • Create Invoices</p>
+    <ul class="feature-list">
+      <li><strong>Bookings</strong> — send a booking in one simple step.</li>
+      <li><strong>Agreements</strong> — written terms signed on screen by both parties.</li>
+      <li><strong>Invoice Maker</strong> — serial number, VAT and total, ready to save or print.</li>
+      <li><strong>Institutional &amp; Social Support</strong> — approved organizations, shown by name only.</li>
+      <li><strong>Book a Car</strong> — Small Car, Go, Business or VIP.</li>
+      <li><strong>Find Work</strong> — open listings with their age and status.</li>
+      <li><strong>Find Worker</strong> — search workers by skill and city.</li>
+      <li><strong>Discounts</strong> — electronic shops with discounted products.</li>
+      <li><strong>Mall</strong> — vehicles to buy &amp; sell, and electronics shops.</li>
+    </ul>
   </section>
 
-  <div class="panels">
-    <section class="panel panel-worker">
+  <div class="panel-stack">
+    <section class="auth-section" id="worker-section">
       <h2>WORKER</h2>
-      <p>Find work, apply to listings, sign agreements and create invoices — all from your phone.</p>
+      <p>Find work, apply to listings, sign agreements and create invoices.</p>
       <div class="btn-row">
-        <a class="btn btn-primary" href="#/worker/signup">Sign Up</a>
-        <a class="btn btn-ghost" href="#/worker/signin">Sign In</a>
+        <a class="btn btn-primary" href="#/worker/signup">Worker Sign Up</a>
+        <a class="btn btn-ghost" href="#/worker/signin">Worker Sign In</a>
       </div>
     </section>
-    <section class="panel panel-business">
-      <h2>BUSINESS</h2>
-      <p>Post work opportunities, find workers, manage agreements and issue invoices.</p>
-      <div class="btn-row">
-        <a class="btn btn-navy" href="#/business/signup">Sign Up</a>
-        <a class="btn btn-ghost" href="#/business/signin">Sign In</a>
-      </div>
-    </section>
-  </div>
 
-  <div class="container" style="padding-bottom:0">
-    <div class="grid grid-2">
-      ${homeBookingCard(ctx)}
-      <div class="card">
-        <h3>WORKBRIDGE MALL</h3>
-        <p class="muted">Vehicles to buy &amp; sell, and electronic shops with discount products.</p>
-        <a class="btn btn-ghost btn-sm" href="#/mall">Open the Mall</a>
+    <section class="auth-section" id="business-section">
+      <h2>BUSINESS</h2>
+      <p>Post work, find workers, create agreements and issue invoices.</p>
+      <div class="btn-row">
+        <a class="btn btn-navy" href="#/business/signup">Business Sign Up</a>
+        <a class="btn btn-ghost" href="#/business/signin">Business Sign In</a>
       </div>
-    </div>
-    <div class="grid grid-2">
-      ${institutionsCard(institutions)}
-      <div class="card">
-        <h3>Institutional &amp; Social Support</h3>
-        <p class="muted">Support organizations can register to be listed. Every registration is reviewed by an administrator before it appears.</p>
-        <a class="btn btn-ghost btn-sm" href="#/institutions">Register an institution</a>
+    </section>
+
+    <section class="auth-section" id="admin-section">
+      <h2>ADMIN</h2>
+      <p>Administrator accounts are reviewed and approved by the platform owner. There is no public administrator registration.</p>
+      <div class="btn-row">
+        <a class="btn btn-ghost" href="#/admin-apply">Admin Sign Up</a>
+        <a class="btn btn-ghost" href="#/admin/signin">Admin Sign In</a>
       </div>
-    </div>
-    <div class="card">
-      <h3>Help &amp; Support</h3>
-      <p class="muted">Questions about your account, listings, agreements or invoices? Email us at
-        <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
-      <a class="btn btn-ghost btn-sm" href="#/support">Open Help &amp; Support</a>
-    </div>
-    <p class="admin-entry"><a href="#/admin/signin">Admin Login</a> · <a href="#/admin-apply">Apply for admin access</a></p>
-    <p class="hero-panels-note">Protected by role-based access — institutional contact details are never published.</p>
+    </section>
   </div>`;
 
   return { title: 'Home', html };

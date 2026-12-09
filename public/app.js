@@ -28,6 +28,7 @@ const NAV = {
     ['#/worker', 'nav.dashboard'],
     ['#/worker/bookings', 'Bookings'],
     ['#/worker/jobs', 'nav.findWork'],
+    ['#/mall?tab=shops', 'Mall'],
     ['#/worker/applications', 'nav.applications'],
     ['#/worker/agreements', 'nav.agreements'],
     ['#/agreement/new', 'New Agreement'],
@@ -71,14 +72,14 @@ const NAV = {
   ]
 };
 
-const PUBLIC_NAV = [
-  ['#/worker/signin', 'nav.findWork'],
-  ['#/business/signin', 'nav.postWork'],
-  ['#/book-car', 'Book Your Car'],
-  ['#/mall', 'Mall'],
-  ['#/institutions', 'nav.institutions'],
-  ['#/support', 'nav.help']
-];
+// Role-specific dashboard heading. The authenticated header shows this title and
+// puts the panel navigation directly underneath it, at the top of the page.
+const PANEL_TITLE = {
+  worker: 'WORKER PANEL',
+  business: 'BUSINESS PANEL',
+  admin: 'ADMIN PANEL',
+  owner: 'OWNER PANEL'
+};
 
 // Owner-controlled "Booking Button Settings": the only two labels are
 // "Book a Car" and "Special Feature". The same switch hides the worker
@@ -118,24 +119,31 @@ const HIDDEN_WHEN_RIDE_CLOSED = new Set([
 
 function topbarHtml(path) {
   const role = state.user ? state.user.role : null;
-  const links = role ? NAV[role] || [] : PUBLIC_NAV;
+  const brand = `<a class="brand" href="#/"><img src="/assets/logo.png?v=4" alt="" width="40" height="40" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>`;
+
+  // Before login the landing page carries all of the information, so the header
+  // keeps the brand and the language switch only — no public navigation buttons.
+  if (!role) return `${brand}<nav>${langSwitcher()}</nav>`;
+
+  const links = NAV[role] || [];
   const active = (href) => (`#${path}` === href || (`#${path}`).startsWith(`${href}/`) ? 'active' : '');
-  return `<a class="brand" href="#/"><img src="/assets/logo.png?v=4" alt="" width="40" height="40" /><span class="brand-name">WORK<span>BRIDGE</span></span></a>
-    <nav>
+  return `<div class="panel-head-row">
+      ${brand}
+      <h1 class="panel-title">${esc(PANEL_TITLE[role] || 'WORKBRIDGE')}</h1>
+      <div class="panel-tools">
+        ${bellHtml()}
+        ${langSwitcher()}
+        <a href="#/account" class="${active('#/account')} hide-sm">${esc(t('auth.account'))}</a>
+        <span class="who">${esc(state.user.full_name)} · ${esc(role)}</span>
+        <button class="btn btn-ghost btn-sm" data-signout>${esc(t('nav.signOut'))}</button>
+      </div>
+    </div>
+    <nav class="panel-nav">
       ${links
         .filter(([href]) => bookingsOn() || !HIDDEN_WHEN_SPECIAL.has(href))
         .filter(([href]) => rideBookingOpen() || !HIDDEN_WHEN_RIDE_CLOSED.has(href))
         .map(([href, key]) => `<a href="${href}" class="${active(href)}">${esc(t(key))}</a>`)
         .join('')}
-      ${role ? bellHtml() : ''}
-      ${langSwitcher()}
-      ${
-        role
-          ? `<a href="#/account" class="${active('#/account')} hide-sm">${esc(t('auth.account'))}</a><span class="who">${esc(
-              state.user.full_name
-            )} · ${esc(role)}</span><button class="btn btn-ghost btn-sm" data-signout>${esc(t('nav.signOut'))}</button>`
-          : `<a href="#/admin/signin">${esc(t('nav.admin'))}</a>`
-      }
     </nav>`;
 }
 
@@ -370,7 +378,11 @@ async function render() {
 
     const container = document.getElementById('view');
     container.innerHTML = `${commissionBanner()}${view.html || ''}`;
-    document.getElementById('topbar').innerHTML = topbarHtml(path);
+    // The authenticated header is not sticky: it must not sit above the dashboard
+    // as a fixed public bar, so the panel content keeps the full screen area.
+    const topbar = document.getElementById('topbar');
+    topbar.className = state.user ? 'topbar is-panel' : 'topbar';
+    topbar.innerHTML = topbarHtml(path);
     initNotifications();
     initChatPopup(state.user);
     // A booking that becomes available or is assigned must reach the driver's own
