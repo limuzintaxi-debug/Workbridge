@@ -5,9 +5,11 @@
  * module and markup, so the two categories can never mix.
  *
  * Layout rules that matter here:
- *   - The owner's own shop is shown once, in "My Shop", with Open / Update /
- *     Add Product actions.
- *   - Every other shop is listed separately and can only be browsed.
+ *   - Every shop is shown exactly ONCE, in one box, and the boxes are stacked
+ *     downwards in a single list: the viewer's own shop first, then the rest.
+ *   - Each box carries the shop's details and its last product picture, and the
+ *     owner's Update / Upload controls sit inside that same box.
+ *   - "My Shop" keeps only the create-shop button, so no shop box is repeated.
  *   - Removing a shop is an Admin/Owner action; owners edit their shop instead.
  *     The server enforces that too (DELETE /mall/shops/:id).
  *   - Product photos are chosen from the device, previewed, then stored with
@@ -227,7 +229,7 @@ function imagePickerFields() {
 
 export function addProductForm(shopId) {
   return `<form id="product-form" class="card shop-form" data-shop-id="${esc(shopId)}">
-    <h3 style="margin-top:0">Add a product</h3>
+    <h3 style="margin-top:0">Add Product</h3>
     <div class="field"><label for="product-title">Product name</label><input id="product-title" name="title" required /></div>
     <div class="field">
       <label for="product-details">Product description</label>
@@ -248,84 +250,6 @@ export function addProductForm(shopId) {
 }
 
 /* ------------------------------------------------------------------- cards */
-
-/**
- * The owner's own shop: name, location, product count, the latest uploaded
- * discounted product photo and the three actions.
- */
-export function myShopCard(shop, { latest = null } = {}) {
-  return `<article class="card my-shop" id="my-shop" data-shop="${esc(shop.id)}">
-    <div class="shop-head">
-      <div>
-        <h3 class="shop-name">${esc(shop.name)}</h3>
-        <p class="muted shop-meta">${esc(shop.address || 'Location not given')}</p>
-        <p class="muted shop-meta">${productCount(shop)}</p>
-      </div>
-      <span class="pill ok">My Shop</span>
-    </div>
-    ${
-      latest
-        ? `<div class="my-shop-latest">
-      <div class="product-media">
-        ${
-          latest.image
-            ? `<img src="${esc(latest.image)}" alt="${esc(
-                latest.title || 'Latest product'
-              )}" loading="lazy" />`
-            : '<div class="product-media-empty">No photo</div>'
-        }
-        ${latest.discount ? '<span class="discount-badge">DISCOUNT</span>' : ''}
-      </div>
-      <div class="product-body">
-        <p class="muted shop-meta" style="margin:0">Latest discounted product</p>
-        <p class="product-title" style="margin:2px 0 0">${esc(latest.title || 'Product')}</p>
-        ${priceBlock(latest)}
-      </div>
-    </div>`
-        : ''
-    }
-    <div class="btn-row">
-      <a class="btn btn-navy btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>
-      <button type="button" class="btn btn-ghost btn-sm" data-edit-shop="${esc(
-        shop.id
-      )}">Update Shop</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-add-product="${esc(
-        shop.id
-      )}">Add Product</button>
-    </div>
-    <div class="shop-slot" data-shop-edit-slot hidden>${updateShopForm(shop)}</div>
-    <div class="shop-slot" data-product-slot hidden>${addProductForm(shop.id)}</div>
-  </article>`;
-}
-
-/** Another owner's shop — browse and call only. */
-export function shopCard(shop, { me = null, isAdmin = false } = {}) {
-  const canDelete = isAdmin || (me && me.role === 'owner');
-  return `<article class="card shop-card" data-shop="${esc(shop.id)}">
-    <div class="shop-head">
-      <div>
-        <h3 class="shop-name"><a href="#/mall?shop=${esc(shop.id)}">${esc(shop.name)}</a></h3>
-        <p class="muted shop-meta">${esc(shop.address || 'Location not given')}</p>
-        <p class="muted shop-meta">${productCount(shop)}</p>
-      </div>
-    </div>
-    <div class="btn-row">
-      ${
-        shop.phone
-          ? `<a class="btn btn-navy btn-sm" href="tel:${esc(shop.phone)}">Call Shop</a>`
-          : ''
-      }
-      <a class="btn btn-ghost btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>
-      ${
-        canDelete
-          ? `<button type="button" class="btn btn-danger btn-sm" data-remove-shop="${esc(
-              shop.id
-            )}">Remove Shop</button>`
-          : ''
-      }
-    </div>
-  </article>`;
-}
 
 /* ------------------------------------------------------------------- pages */
 
@@ -654,7 +578,7 @@ export function mountShops(ctx, { shopId = null } = {}) {
 
   for (const button of document.querySelectorAll('[data-edit-shop]')) {
     button.addEventListener('click', () => {
-      const card = button.closest('.my-shop, .shop-head-card') || document;
+      const card = button.closest('.shop-box, .my-shop, .shop-head-card') || document;
       showSlot(card.querySelector('[data-shop-edit-slot]'), true);
       showSlot(card.querySelector('[data-product-slot]'), false);
     });
