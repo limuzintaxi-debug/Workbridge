@@ -88,4 +88,24 @@ for (const file of ['public/views/worker.js', 'public/views/business.js']) {
 }
 ok('the four count boxes are gone from the worker and business dashboards');
 
+// 9. The worker dashboard ride count opens the booking details when clicked.
+const workerSource = readFileSync('public/views/worker.js', 'utf8');
+assert.ok(
+  workerSource.includes('open booking details'),
+  'the ride booking count must be labelled as opening the booking details'
+);
+assert.ok(
+  workerSource.includes('`#/worker/ride-bookings/${esc(openRides[0].id)}`'),
+  'a single new ride booking must link straight to that booking details page'
+);
+assert.ok(
+  workerSource.includes("'#/worker/ride-bookings'"),
+  'several ride bookings must link to the ride booking list'
+);
+assert.ok(
+  !workerSource.includes('waiting for your offer'),
+  'the dashboard must not describe bookings in a content card'
+);
+ok('the new ride booking count opens the booking details');
+
 console.log(`\n${passed} checks passed`);
