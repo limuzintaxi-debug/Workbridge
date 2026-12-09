@@ -27,8 +27,31 @@ async function approvedInstitutions() {
   }
 }
 
+/**
+ * A new ride booking shown inside the dashboard listings box. The button opens
+ * that booking's own details page instead of expanding the card in place.
+ */
+function rideBookingCard(booking) {
+  return `<article class="job-card" data-ride-booking="${esc(booking.id)}">
+    <header>
+      <div>
+        <h3>${esc(booking.category)} ride booking</h3>
+        <div class="job-meta">
+          ${booking.ref ? `<span>Ref ${esc(booking.ref)}</span>` : ''}
+          <span>${esc(fmtDateTime(booking.created_at))}</span>
+        </div>
+      </div>
+      <div style="text-align:right"><span class="tag">Open</span></div>
+    </header>
+    ${booking.pickup ? `<p class="muted" style="margin:8px 0 0">Pickup: ${esc(booking.pickup)}</p>` : ''}
+    <div class="btn-row">
+      <a class="btn btn-navy btn-sm" href="#/worker/ride-bookings/${esc(booking.id)}">View booking details</a>
+    </div>
+  </article>`;
+}
+
 async function overview(ctx) {
-  const [jobsRes, appsRes, agrRes, invRes, notifRes, institutions, metaRes, mallRes] = await Promise.all([
+  const [jobsRes, appsRes, agrRes, invRes, notifRes, institutions, metaRes, mallRes, rideRes] = await Promise.all([
     api.get('/jobs?status=open'),
     api.get('/applications'),
     api.get('/agreements'),
@@ -36,23 +59,31 @@ async function overview(ctx) {
     api.get('/notifications'),
     approvedInstitutions(),
     api.get('/meta'),
-    api.get('/mall/products').catch(() => ({ products: [] }))
+    api.get('/mall/products').catch(() => ({ products: [] })),
+    // New ride bookings sit in the same listings box as the work listings. A
+    // worker who is not enabled for ride booking gets 403 here, which simply
+    // means there is no ride section to show.
+    api.get('/ride-bookings').catch(() => ({ bookings: [] }))
   ]);
   const jobs = jobsRes.jobs || [];
+  const rideOpen = !(ctx.meta && ctx.meta.ride_booking_open === false);
+  const openRides = rideOpen
+    ? ((rideRes && rideRes.bookings) || []).filter((booking) => booking.status === 'open')
+    : [];
   const apps = appsRes.applications || [];
   const profile = ctx.user.profile || {};
   const commission = (metaRes && metaRes.commission) || { enabled: false, rate: 0, payer: 'business' };
 
   const body = `
     ${statCards([
-      ['Open listings', jobs.length],
+      ['Open listings', jobs.length + openRides.length],
       ['My applications', apps.length],
       ['Agreements', (agrRes.agreements || []).length],
       ['Invoices', (invRes.invoices || []).length]
     ])}
     ${dashBoxes({
       role: 'worker',
-      rideOpen: !(ctx.meta && ctx.meta.ride_booking_open === false),
+      rideOpen,
       product: lastShopProduct(mallRes.products)
     })}
     <div class="split">
@@ -60,7 +91,16 @@ async function overview(ctx) {
         <div class="card">
           <div class="section-head"><h2>Newest work listings</h2><a class="link-quiet" href="#/worker/jobs">See all</a></div>
           <div class="list-stack">
-            ${jobs.slice(0, 4).map((job) => jobCard(job, `<a class="btn btn-primary btn-sm" href="#/worker/jobs/${esc(job.id)}">View &amp; apply</a>`)).join('') || empty('No open listings right now.')}
+            ${
+              openRides.length
+                ? `<div class="listings-rides">
+                     <h3 style="margin:0 0 8px">New ride bookings</h3>
+                     ${openRides.map(rideBookingCard).join('')}
+                   </div>`
+                : ''
+            }
+            ${jobs.slice(0, 4).map((job) => jobCard(job, `<a class="btn btn-primary btn-sm" href="#/worker/jobs/${esc(job.id)}">View &amp; apply</a>`)).join('') ||
+            empty(openRides.length ? 'No open work listings right now.' : 'No open listings right now.')}
           </div>
         </div>
       </div>
