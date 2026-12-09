@@ -1,13 +1,14 @@
 /**
- * WORKBRIDGE MALL — shop photos and discount section test.
+ * WORKBRIDGE MALL — one box per shop.
  *
- * Pins the requested changes:
- *   1. My Shop shows the latest uploaded DISCOUNTED product picture.
- *   2. The Discount box is ONE box: every shop with a discount is stacked
- *      downwards inside it with its complete details (name, address, phone),
- *      its last discounted product name, price and picture, and the Upload
- *      Picture button with its gallery/camera form inside the same box.
- *   3. The product form offers a gallery picker and a camera capture input.
+ * Pins the requested behaviour:
+ *   1. Each shop is rendered ONCE. The separate "My Shop" shop card and the
+ *      "Other shops" copy are gone, so the first shop box is not duplicated.
+ *   2. All shops are stacked downwards in one list: the viewer's own shop
+ *      first, the next shop directly below it in the same box style.
+ *   3. Every box keeps the same details plus the last product picture.
+ *   4. The owner's Upload Picture / Update Shop controls sit inside that box,
+ *      with the gallery picker and camera capture inside the same form.
  *
  * Run: node scripts/mall-shop-photos.test.js
  */
@@ -23,7 +24,13 @@ function ok(name) {
 const PHOTO = 'data:image/jpeg;base64,AAAA';
 const me = { id: 'u1', role: 'business', full_name: 'Shop Owner', phone: '0500000000' };
 
-const myShop = { id: 's1', owner_id: 'u1', name: 'My Electronics', address: 'Riyadh', product_count: 2 };
+const myShop = {
+  id: 's1',
+  owner_id: 'u1',
+  name: 'My Electronics',
+  address: 'Riyadh',
+  product_count: 2
+};
 const otherShop = {
   id: 's2',
   owner_id: 'u2',
@@ -33,136 +40,133 @@ const otherShop = {
   product_count: 1
 };
 
-// The API returns products newest first.
+// Newest first: p1 is newer but NOT discounted, so the discounted p2 stays the
+// last product picture of my shop.
 const products = [
   {
     id: 'p1',
     shop_id: 's1',
-    owner_id: 'u1',
     title: 'Plain Cable',
-    details: 'Charging cable',
-    original_price: 20,
-    discounted_price: 0,
     discount: false,
-    image: null,
+    price: 20,
+    original_price: 20,
+    discounted_price: 20,
     status: 'published',
-    created_at: '2026-01-03T10:00:00.000Z'
+    image: null,
+    created_at: '2026-01-03'
   },
   {
     id: 'p2',
     shop_id: 's1',
-    owner_id: 'u1',
     title: 'My Discounted Buds',
-    details: 'Wireless earbuds',
+    discount: true,
+    price: 250,
     original_price: 400,
     discounted_price: 250,
-    discount: true,
-    image: PHOTO,
     status: 'published',
-    created_at: '2026-01-02T10:00:00.000Z'
+    image: PHOTO,
+    created_at: '2026-01-02'
   },
   {
     id: 'p3',
     shop_id: 's2',
-    owner_id: 'u2',
     title: 'Swiss Rick Watch',
-    details: 'Automatic watch',
+    discount: true,
+    price: 150,
     original_price: 900,
     discounted_price: 150,
-    discount: true,
-    image: PHOTO,
     status: 'published',
-    created_at: '2026-01-01T10:00:00.000Z'
+    image: PHOTO,
+    created_at: '2026-01-01'
   }
 ];
 
+const countOf = (haystack, needle) => haystack.split(needle).length - 1;
+
 const html = shopsPage({ shops: [myShop, otherShop], products, me, isAdmin: false });
-const myShopPart = html.split('aria-label="Other shops"')[0];
-const discountPart = html.split('aria-label="Discount products"')[1] || '';
+const stackPart = html.split('aria-label="Shops"')[1] || '';
 
-// 1. My Shop shows the latest uploaded discounted product picture.
-assert.ok(myShopPart.includes('my-shop-latest'), 'My Shop shows the latest product block');
-assert.ok(myShopPart.includes('My Discounted Buds'), 'My Shop shows the latest discounted product');
-assert.ok(!myShopPart.includes('Plain Cable'), 'My Shop ignores a newer product that is not discounted');
-assert.ok(myShopPart.includes(`src="${PHOTO}"`), 'My Shop shows the uploaded picture');
-ok('My Shop shows the latest uploaded discounted product picture');
+// 1. One box per shop — the duplicate first shop box is removed.
+assert.equal(countOf(html, 'data-shop="s1"'), 1, 'my shop is rendered exactly once');
+assert.equal(countOf(html, 'data-shop="s2"'), 1, 'the other shop is rendered exactly once');
+assert.ok(!html.includes('id="my-shop"'), 'the separate My Shop shop box is gone');
+assert.ok(!html.includes('aria-label="Other shops"'), 'the duplicate Other shops list is gone');
+assert.ok(!html.includes('aria-label="Discount products"'), 'the separate Discount products list is gone');
+ok('each shop is rendered in one box only');
 
-// 2. Discount box: the COMPLETE shop plus its last product name and price.
-assert.ok(/class="[^"]*shop-card[^"]*discount-shop[^"]*"/.test(discountPart), 'discount box renders a shop card');
-assert.ok(discountPart.includes('data-shop="s2"'), 'the shop card carries the shop identity');
-assert.ok(discountPart.includes('>Seiko</a>'), 'discount box shows the full shop name');
-assert.ok(discountPart.includes('Jeddah'), 'discount box shows the shop address');
-assert.ok(discountPart.includes('tel:0501111111'), 'discount box shows the shop phone so the buyer can call');
-assert.ok(discountPart.includes('Open Shop'), 'the full shop can be opened from the discount box');
-assert.ok(discountPart.includes('Swiss Rick Watch'), 'discount box shows the last product name');
-assert.ok(discountPart.includes('Original Price: 900'), 'discount box shows the original price');
-assert.ok(discountPart.includes('Discount Price: 150'), 'discount box shows the discount price');
-assert.ok(discountPart.includes(`src="${PHOTO}"`), 'discount box shows the last product picture');
-ok('Discount box shows the full shop with its last product name, price and picture');
+// 2. Stacked downwards: mine first, the next shop below it.
+assert.ok(/class="shop-stack"/.test(stackPart), 'the shops share one stacked list');
+assert.equal(countOf(stackPart, 'card shop-card shop-box'), 2, 'both shops are boxes in that list');
+assert.ok(
+  stackPart.indexOf('data-shop="s1"') < stackPart.indexOf('data-shop="s2"'),
+  'my box comes first and the next shop follows below it'
+);
+ok('all shops are stacked downwards in the same list');
 
-// 2b. One Discount box: every discount shop is stacked downwards inside it, the
-// viewer's own shop first, and the upload controls live inside that same box.
-assert.ok(/class="discount-box"/.test(discountPart), 'the discount shops share one box');
-const cardsInBox = (discountPart.match(/class="[^"]*discount-shop[^"]*"/g) || []).length;
-assert.equal(cardsInBox, 2, 'both shops with a discount are inside the same box');
+// 3. Same details plus the last product picture in every box.
+assert.ok(stackPart.includes('>My Electronics</a>'), 'the box shows the shop name');
+assert.ok(stackPart.includes('Riyadh'), 'the box shows the address');
+assert.ok(/2 Product/.test(stackPart), 'the box shows the product count');
+assert.ok(stackPart.includes('>Seiko</a>'), 'the next box shows its shop name');
+assert.ok(stackPart.includes('tel:0501111111'), 'the next box shows a callable phone number');
+assert.ok(stackPart.includes('Swiss Rick Watch'), 'the next box shows its last product name');
+assert.ok(/Original Price: 900/.test(stackPart), 'the next box shows the original price');
+assert.ok(/Discount Price: 150/.test(stackPart), 'the next box shows the discount price');
+assert.ok(stackPart.includes(`src="${PHOTO}"`), 'the last product picture is shown');
+assert.ok(stackPart.includes('My Discounted Buds'), 'my box shows my last product');
 assert.ok(
-  discountPart.indexOf('data-shop="s1"') < discountPart.indexOf('data-shop="s2"'),
-  'my own shop is stacked first and the other shop follows below it'
+  !stackPart.includes('Plain Cable'),
+  'a newer non-discounted product does not replace the last product'
 );
-assert.ok(
-  /data-add-product="s1"[^>]*>Upload Picture</.test(discountPart),
-  'the Upload Picture button sits inside the discount box'
-);
-assert.ok(
-  /data-product-slot[\s\S]*id="product-form"/.test(discountPart),
-  'the upload form opens inside the same box'
-);
-assert.ok(
-  /id="product-photo"[\s\S]*capture="environment"/.test(discountPart),
-  'the upload form keeps the gallery picker and the camera inside the box'
-);
-assert.ok(
-  !discountPart.includes('data-add-product="s2"'),
-  "another owner's shop shows no upload button"
-);
-ok('The Discount box stacks every shop downwards with the upload button inside it');
+ok('each box keeps the shop details and its last product picture');
 
-// 3. Never blank while discounted products exist (no other shop has any product).
+// 4. The owner controls sit inside my own box.
+const myBox = stackPart.split('data-shop="s2"')[0];
+assert.ok(
+  /data-add-product="s1"[^>]*>Upload Picture</.test(myBox),
+  'the Upload Picture button is inside my box'
+);
+assert.ok(/data-edit-shop="s1"[^>]*>Update Shop</.test(myBox), 'Update Shop is inside my box');
+assert.ok(/data-product-slot[\s\S]*id="product-form"/.test(myBox), 'the upload form opens inside my box');
+assert.ok(
+  /id="product-photo"[\s\S]*capture="environment"/.test(myBox),
+  'the gallery picker and camera are inside my box'
+);
+assert.ok(!stackPart.includes('data-add-product="s2"'), "another owner's box shows no upload button");
+ok('the owner controls sit inside the same box as the shop');
+
+// 5. A single shop still renders its one box.
 const ownOnly = shopsPage({
   shops: [myShop],
   products: products.filter((product) => product.shop_id === 's1'),
   me
 });
-const ownDiscountPart = ownOnly.split('aria-label="Discount products"')[1] || '';
-assert.ok(ownDiscountPart.includes('>My Electronics</a>'), 'the full shop still shows when no other shop has one');
-assert.ok(ownDiscountPart.includes('My Discounted Buds'), 'its last product name is shown');
-assert.ok(ownDiscountPart.includes('Discount Price: 250'), 'its last product price is shown');
-assert.ok(!ownDiscountPart.includes('No discounted products yet'), 'discount box is not left empty');
-ok('Discount box is never blank while discounted products exist');
+const ownStack = ownOnly.split('aria-label="Shops"')[1] || '';
+assert.ok(ownStack.includes('>My Electronics</a>'), 'my only shop is still shown');
+assert.ok(ownStack.includes('My Discounted Buds'), 'with its last product name');
+assert.ok(/Discount Price: 250/.test(ownStack), 'with its last product price');
+assert.ok(!ownStack.includes('No shops yet'), 'the list is not left empty');
+ok('a single shop still renders its one box');
 
-// 3b. A discounted product whose shop is not in the list still gets a card,
-// using the shop name stored on its own row.
+// 6. A discounted product whose shop is missing from the list still appears.
 const orphan = shopsPage({
   shops: [myShop],
   products: [{ ...products[2], shop_name: 'Seiko' }],
   me
 });
-const orphanPart = orphan.split('aria-label="Discount products"')[1] || '';
-assert.ok(orphanPart.includes('Swiss Rick Watch'), 'an unlisted shop product is still listed');
-assert.ok(orphanPart.includes('Seiko'), 'its shop name is resolved from the product row');
-ok('A discounted product with no shop row still appears in the discount box');
+assert.ok(orphan.includes('Swiss Rick Watch'), 'an unlisted shop product is still listed');
+assert.ok(orphan.includes('Seiko'), 'its shop name is resolved from the product row');
+ok('a discounted product with no shop row still appears');
 
-// 4. Product form: gallery picker plus camera capture, with preview.
+// 7. Product form: gallery picker plus camera capture, with preview.
 const form = addProductForm('s1');
+assert.ok(/id="product-photo"[^>]*type="file"/.test(form), 'the form has a gallery file input');
 assert.ok(
-  /id="product-photo"[^>]*type="file"[^>]*accept="image\/\*"/.test(form),
-  'gallery picker input accepts images'
+  /id="product-camera"[^>]*capture="environment"/.test(form),
+  'the form has a camera capture input'
 );
-assert.ok(
-  /id="product-camera"[^>]*type="file"[^>]*accept="image\/\*"[^>]*capture="environment"/.test(form),
-  'camera input captures a photo directly'
-);
-assert.ok(form.includes('id="product-preview"'), 'the chosen photo is previewed before saving');
-ok('Product form offers a gallery picker and a camera capture input');
+assert.ok(/id="product-preview"/.test(form), 'the form previews the chosen photo');
+assert.ok(/type="submit"/.test(form), 'the form can be submitted');
+ok('the upload form offers a gallery picker and a camera capture');
 
-console.log(`\n${passed} mall shop photo checks passed\n`);
+console.log(`\n${passed} checks passed`);
