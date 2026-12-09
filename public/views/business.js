@@ -36,25 +36,42 @@ async function ownJobs() {
 }
 
 async function overview(ctx) {
-  const [jobsRes, appsRes, agrRes, invRes, metaRes] = await Promise.all([
+  const [jobsRes, appsRes, agrRes, invRes, metaRes, productsRes, vehiclesRes] = await Promise.all([
     api.get('/jobs?status=all'),
     api.get('/applications'),
     api.get('/agreements'),
     api.get('/invoices'),
-    api.get('/meta')
+    api.get('/meta'),
+    // Boxes 3 and 4 show the newest discount item and the newest car for sale.
+    api.get('/mall/products').catch(() => ({ products: [] })),
+    api.get('/mall/vehicles').catch(() => ({ vehicles: [] }))
   ]);
   const commission = (metaRes && metaRes.commission) || { enabled: false, rate: 0, payer: 'business' };
   const mine = (jobsRes.jobs || []).filter((job) => job.business.id === ctx.user.id);
   const apps = appsRes.applications || [];
   const pendingApps = apps.filter((a) => a.status === 'pending');
+  // The dashboard boxes carry real content: the newest discount item, the
+  // newest car for sale and the business's own latest listing.
+  const latestDiscount =
+    (productsRes.products || []).find((p) => p.discount && Number(p.discounted_price) > 0) ||
+    (productsRes.products || [])[0] ||
+    null;
+  const latestVehicle = (vehiclesRes.vehicles || [])[0] || null;
+  const latestListing =
+    mine.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0] || null;
 
   const body = `
     ${dashBoxes({
       role: 'business',
       workLabel: 'Post Work',
-      rideOpen: !(ctx.meta && ctx.meta.ride_booking_open === false) && ctx.meta.booking_mode !== 'special_services'
+      rideOpen: !(ctx.meta && ctx.meta.ride_booking_open === false) && ctx.meta.booking_mode !== 'special_services',
+      job: latestListing,
+      jobHref: latestListing ? `#/business/jobs/${latestListing.id}` : '',
+      product: latestDiscount,
+      vehicle: latestVehicle
     })}
     <div class="btn-row" style="margin-bottom:16px">
+      <a class="btn btn-navy btn-sm" href="#/business/jobs/new">Post Work</a>
       <a class="btn btn-ghost btn-sm" href="#/business/jobs">My work listings</a>
       <a class="btn btn-ghost btn-sm" href="#/business/workers">Search workers</a>
       <a class="btn btn-ghost btn-sm" href="#/mall?tab=shops">WORKBRIDGE MALL</a>
