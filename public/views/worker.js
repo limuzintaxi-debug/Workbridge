@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { esc, toast, busy, formObject, ageBadge, pill, money, fmtDate, fmtDateTime, empty } from '../ui.js';
-import { panelShell, jobCard, options, institutionsCard, statCards, invoiceList, dashBoxes } from './common.js';
+import { panelShell, jobCard, options, institutionsCard, invoiceList, dashBoxes } from './common.js';
 
 const TABS = [
   ['#/worker', 'Dashboard'],
@@ -71,12 +71,6 @@ async function overview(ctx) {
   const commission = (metaRes && metaRes.commission) || { enabled: false, rate: 0, payer: 'business' };
 
   const body = `
-    ${statCards([
-      ['My applications', apps.length],
-      ['Ride bookings', openRides.length],
-      ['Agreements', (agrRes.agreements || []).length],
-      ['Invoices', (invRes.invoices || []).length]
-    ])}
     ${dashBoxes({ role: 'worker', rideOpen })}
     <div class="split">
       <div>
