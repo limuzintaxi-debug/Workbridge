@@ -254,20 +254,22 @@ export function addProductForm(shopId) {
 /* ------------------------------------------------------------------- pages */
 
 /**
- * A complete shop inside the Discount box: the shop's own details plus its
- * last discounted product picture, name and price.
+ * ONE box per shop: the shop's own details plus its last product picture, and
+ * the owner's Update / Upload controls inside that same box. The shops list
+ * renders every shop once and stacks the boxes downwards.
  */
-export function discountShopCard(shop, { latest = null, me = null, isAdmin = false } = {}) {
+export function shopBox(shop, { latest = null, me = null, isAdmin = false } = {}) {
+  const isMine = Boolean(me) && shop.owner_id === me.id;
   const canDelete = isAdmin || (me && me.role === 'owner');
-  const canUpload = Boolean(me) && (shop.owner_id === me.id || isAdmin);
-  return `<article class="card shop-card discount-shop" data-shop="${esc(shop.id)}">
+  const canUpload = isMine || isAdmin;
+  return `<article class="card shop-card shop-box" data-shop="${esc(shop.id)}">
     <div class="shop-head">
       <div>
         <h3 class="shop-name"><a href="#/mall?shop=${esc(shop.id)}">${esc(shop.name)}</a></h3>
         <p class="muted shop-meta">${esc(shop.address || 'Location not given')}</p>
         <p class="muted shop-meta">${productCount(shop)}</p>
       </div>
-      <span class="discount-badge is-static">DISCOUNT</span>
+      ${isMine ? '<span class="pill ok">My Shop</span>' : ''}
     </div>
     ${
       shop.phone
@@ -288,6 +290,7 @@ export function discountShopCard(shop, { latest = null, me = null, isAdmin = fal
               )}" loading="lazy" />`
             : '<div class="product-media-empty">No photo</div>'
         }
+        ${latest.discount ? '<span class="discount-badge">DISCOUNT</span>' : ''}
       </div>
       <div class="product-body">
         <p class="muted shop-meta" style="margin:0">Last product</p>
@@ -300,7 +303,7 @@ export function discountShopCard(shop, { latest = null, me = null, isAdmin = fal
         ${priceBlock(latest)}
       </div>
     </div>`
-        : ''
+        : '<p class="muted shop-meta">No products yet.</p>'
     }
     <div class="btn-row">
       ${
@@ -309,6 +312,13 @@ export function discountShopCard(shop, { latest = null, me = null, isAdmin = fal
           : ''
       }
       <a class="btn btn-ghost btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>
+      ${
+        isMine
+          ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-shop="${esc(
+              shop.id
+            )}">Update Shop</button>`
+          : ''
+      }
       ${
         canUpload
           ? `<button type="button" class="btn btn-navy btn-sm" data-add-product="${esc(
@@ -325,6 +335,11 @@ export function discountShopCard(shop, { latest = null, me = null, isAdmin = fal
       }
     </div>
     ${
+      isMine
+        ? `<div class="shop-slot" data-shop-edit-slot hidden>${updateShopForm(shop)}</div>`
+        : ''
+    }
+    ${
       canUpload
         ? `<div class="shop-slot" data-product-slot hidden>${addProductForm(shop.id)}</div>`
         : ''
@@ -334,55 +349,37 @@ export function discountShopCard(shop, { latest = null, me = null, isAdmin = fal
 
 export function shopsPage({ shops = [], products = [], me = null, isAdmin = false, tabBar = '' } = {}) {
   const myShop = me ? shops.find((shop) => shop.owner_id === me.id) || null : null;
-  const otherShops = myShop ? shops.filter((shop) => shop.id !== myShop.id) : shops;
+  // Every shop appears exactly once: the viewer's own shop first, then the rest
+  // in the order the API returned them. The boxes are stacked downwards.
+  const orderedShops = myShop
+    ? [myShop, ...shops.filter((shop) => shop.id !== myShop.id)]
+    : shops;
   const phoneFor = (product) => {
     const match = shops.find((item) => item.id === product.shop_id);
     return match ? match.phone || '' : '';
   };
 
-  // Products arrive newest first, so the first discounted product that has a
-  // photo is the latest uploaded discount picture of this shop.
-  const myProducts = myShop ? products.filter((product) => product.shop_id === myShop.id) : [];
-  const latestDiscount =
-    myProducts.find((product) => product.discount && product.image) ||
-    myProducts.find((product) => product.discount) ||
-    null;
-
-  // The Discount box shows the COMPLETE shop that published a discount — its
-  // name, address, phone and product count — with that shop's last discounted
-  // product picture, name and price.
-  const discounted = products
-    .filter((product) => product.discount)
-    .map((product) => ({
-      // Older rows may not carry the shop name, so resolve it from the shop list.
-      ...product,
-      shop_name:
-        product.shop_name || (shops.find((shop) => shop.id === product.shop_id) || {}).name || ''
-    }));
-
-  // Products arrive newest first, so the first discounted product with a photo
-  // is the shop's last uploaded discount picture.
-  const latestDiscountOf = (shopId) =>
-    discounted.find((product) => product.shop_id === shopId && product.image) ||
-    discounted.find((product) => product.shop_id === shopId) ||
-    null;
+  // Products arrive newest first, so the first one with a photo is the shop's
+  // last uploaded picture. A discounted product is preferred so its prices show.
+  const lastProductOf = (shopId) => {
+    const own = products.filter((product) => product.shop_id === shopId);
+    return (
+      own.find((product) => product.discount && product.image) ||
+      own.find((product) => product.discount) ||
+      own[0] ||
+      null
+    );
+  };
 
   const knownShopIds = new Set(shops.map((shop) => shop.id));
-  const discountedShopIds = new Set(discounted.map((product) => product.shop_id));
-  const otherDiscountShops = otherShops.filter((shop) => discountedShopIds.has(shop.id));
-  // The owner's own shop comes first, so its Upload Picture button is always
-  // available inside the box, then every other shop with a discount. Every card
-  // is stacked below the previous one inside the same box.
-  const myDiscountShop = myShop && discountedShopIds.has(myShop.id) ? [myShop] : [];
-  const discountShops = [...myDiscountShop, ...otherDiscountShops];
   // A discounted product whose shop is not in the list still gets a card.
-  const discountOrphans = discounted.filter((product) => !knownShopIds.has(product.shop_id));
+  const discountOrphans = products.filter(
+    (product) => product.discount && !knownShopIds.has(product.shop_id)
+  );
 
+  // "My Shop" only offers the create button, so no shop is drawn twice.
   const myShopSection = myShop
-    ? `<section class="mall-section" aria-label="My Shop">
-        <h2 class="mall-h2">My Shop</h2>
-        ${myShopCard(myShop, { latest: latestDiscount })}
-      </section>`
+    ? ''
     : `<section class="mall-section" aria-label="My Shop">
         <h2 class="mall-h2">My Shop</h2>
         ${
@@ -404,44 +401,27 @@ export function shopsPage({ shops = [], products = [], me = null, isAdmin = fals
       <aside class="mall-side">${shopNav(shops, null)}</aside>
       <div class="mall-main">
         ${myShopSection}
-        <section class="mall-section" aria-label="Other shops">
-          <h2 class="mall-h2">Other shops</h2>
+        <section class="mall-section" aria-label="Shops">
+          <h2 class="mall-h2">Shops</h2>
           ${
-            otherShops.length
-              ? `<div class="shop-grid">${otherShops
-                  .map((shop) => shopCard(shop, { me, isAdmin }))
+            orderedShops.length
+              ? `<div class="shop-stack">${orderedShops
+                  .map((shop) =>
+                    shopBox(shop, { latest: lastProductOf(shop.id), me, isAdmin })
+                  )
                   .join('')}</div>`
-              : '<div class="empty">No other shops yet.</div>'
+              : '<div class="empty">No shops yet.</div>'
           }
-        </section>
-        <section class="mall-section" aria-label="Discount products">
-          <h2 class="mall-h2">Discount products</h2>
           ${
-            discountShops.length || discountOrphans.length
-              ? `${
-                  discountShops.length
-                    ? `<div class="discount-box">${discountShops
-                        .map((shop) =>
-                          discountShopCard(shop, {
-                            latest: latestDiscountOf(shop.id),
-                            me,
-                            isAdmin
-                          })
-                        )
-                        .join('')}</div>`
-                    : ''
-                }${
-                  discountOrphans.length
-                    ? productGrid(discountOrphans, {
-                        me,
-                        isAdmin,
-                        phone: phoneFor,
-                        showShop: true,
-                        showFacts: true
-                      })
-                    : ''
-                }`
-              : '<div class="empty">No discounted products yet.</div>'
+            discountOrphans.length
+              ? productGrid(discountOrphans, {
+                  me,
+                  isAdmin,
+                  phone: phoneFor,
+                  showShop: true,
+                  showFacts: true
+                })
+              : ''
           }
         </section>
       </div>
