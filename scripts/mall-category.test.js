@@ -213,7 +213,7 @@ assertPresent(adminPage.html, ['data-remove-shop'], 'the admin shop page');
 const workerMall = mallPage({ category: 'shops', shops: [shop], products: [product], me: visitor });
 assertPresent(
   workerMall.html,
-  ['Create your shop', 'id="shop-form"', 'Other shops', 'Call Shop'],
+  ['Create your shop', 'id="shop-form"', 'Shops', 'Call Shop'],
   'the Worker Mall page'
 );
 // The create-shop form must sit inside its own button, closed until tapped.
