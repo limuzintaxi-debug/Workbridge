@@ -198,8 +198,10 @@ function priceText(value) {
  * The three dashboard boxes in the requested order:
  *   1 Ride Booking · 2 Post Work · 3 last product of a shop (picture + discount price)
  */
-export function dashBoxes({ role = 'worker', rideOpen = true, product = null } = {}) {
+export function dashBoxes({ role = 'worker', rideOpen = true, product = null, workLabel = '' } = {}) {
   const isBusiness = role === 'business';
+  // Each panel names its own work box; the shared helper only supplies the default.
+  const workTitle = workLabel || (isBusiness ? 'Post Work' : 'Find Work');
   const rideBox = rideOpen
     ? `<a class="dash-box" href="${isBusiness ? '#/business/bookings' : '#/worker/ride-bookings'}" data-box="1-ride-booking">
       <span class="dash-box-num">1</span>
@@ -245,7 +247,7 @@ export function dashBoxes({ role = 'worker', rideOpen = true, product = null } =
       isBusiness ? '#/business/jobs/new' : '#/worker/jobs'
     }" data-box="2-post-work">
       <span class="dash-box-num">2</span>
-      <span class="dash-box-title">${isBusiness ? 'Post Work' : 'Find Work'}</span>
+      <span class="dash-box-title">${esc(workTitle)}</span>
       <span class="dash-box-sub">${
         isBusiness ? 'Post a work opportunity for workers' : 'Browse open work and apply'
       }</span>
