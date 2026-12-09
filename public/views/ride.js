@@ -362,3 +362,100 @@ export async function workerRideView(ctx) {
     }
   };
 }
+
+/**
+ * One ride booking, opened from the "View booking details" button inside the
+ * dashboard listings box. The list endpoint already returns every booking this
+ * worker may see, so the page reuses it instead of adding a new API route.
+ */
+export async function workerRideDetailView(ctx, id) {
+  let payload = { bookings: [] };
+  try {
+    payload = await api.get('/ride-bookings');
+  } catch (error) {
+    if (error.status !== 403) throw error;
+    return {
+      title: 'Ride booking',
+      html: `<div class="container">
+        <div class="notice notice-danger">${esc(error.message)}</div>
+        <p><a class="btn btn-ghost btn-sm" href="#/worker">Back to dashboard</a></p>
+      </div>`
+    };
+  }
+
+  const booking = (payload.bookings || []).find((item) => String(item.id) === String(id));
+  if (!booking) {
+    return {
+      title: 'Ride booking',
+      html: `<div class="container">
+        <div class="empty">This ride booking is no longer available.</div>
+        <p><a class="btn btn-ghost btn-sm" href="#/worker/ride-bookings">Back to ride bookings</a></p>
+      </div>`
+    };
+  }
+
+  const isOpen = booking.status === 'open';
+  const isClaimed = booking.status === 'claimed';
+
+  return {
+    title: `${booking.category} ride booking`,
+    html: `<div class="container">
+      <div class="section-head">
+        <div>
+          <h1>${esc(booking.category)} ride booking</h1>
+          <p class="muted" style="margin:0">${esc(booking.ref || '')} · ${esc(fmtDateTime(booking.created_at))}</p>
+        </div>
+        <span class="tag">${esc(booking.status)}</span>
+      </div>
+      <div class="card">
+        <ul class="money-list">
+          <li><span>Vehicle category</span><b>${esc(booking.category)}</b></li>
+          ${booking.ref ? `<li><span>Reference</span><b>${esc(booking.ref)}</b></li>` : ''}
+          <li><span>Received</span><b>${esc(fmtDateTime(booking.created_at))}</b></li>
+          ${booking.pickup ? `<li><span>Pickup</span><b>${esc(booking.pickup)}</b></li>` : ''}
+        </ul>
+        <h3 style="margin-top:14px">Booking details</h3>
+        <p style="white-space:pre-wrap;margin:0">${esc(booking.details || '')}</p>
+        <div class="btn-row" style="margin-top:14px">
+          ${isOpen ? `<button type="button" class="btn btn-navy" data-claim="${esc(booking.id)}">Accept booking</button>` : ''}
+          ${isClaimed ? `<button type="button" class="btn btn-navy" data-complete="${esc(booking.id)}">Mark completed</button>` : ''}
+          ${
+            booking.customer_phone
+              ? `<a class="btn btn-ghost" href="tel:${esc(booking.customer_phone)}">Call customer</a>`
+              : ''
+          }
+          <a class="btn btn-ghost" href="#/worker/ride-bookings">All ride bookings</a>
+          <a class="btn btn-ghost" href="#/worker">Back to dashboard</a>
+        </div>
+      </div>
+    </div>`,
+    mount() {
+      for (const button of document.querySelectorAll('[data-claim]')) {
+        button.addEventListener('click', async () => {
+          busy(button, true, 'Accepting…');
+          try {
+            await api.post(`/ride-bookings/${button.dataset.claim}/claim`);
+            toast('Booking accepted.', 'ok');
+            await ctx.refresh();
+          } catch (error) {
+            toast(error.message, 'error');
+            busy(button, false);
+          }
+        });
+      }
+      for (const button of document.querySelectorAll('[data-complete]')) {
+        button.addEventListener('click', async () => {
+          busy(button, true, 'Saving…');
+          try {
+            await api.patch(`/ride-bookings/${button.dataset.complete}`, { status: 'completed' });
+            toast('Booking completed.', 'ok');
+            await ctx.refresh();
+          } catch (error) {
+            toast(error.message, 'error');
+            busy(button, false);
+          }
+        });
+      }
+    }
+  };
+}
