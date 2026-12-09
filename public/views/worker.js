@@ -87,29 +87,15 @@ async function overview(ctx) {
     <div class="split">
       <div>
         <div class="card">
-          <div class="section-head"><h2>My applications</h2><a class="link-quiet" href="#/worker/applications">See all</a></div>
-          <div class="list-stack">
-            ${
-              apps.length
-                ? apps
-                    .slice(0, 4)
-                    .map(
-                      (a) => `<article class="job-card">
-                <header>
-                  <div><h3>${esc(a.job_title)}</h3>
-                    <div class="job-meta"><span class="tag">${esc(a.job_category || '—')}</span><span>Applied ${esc(fmtDate(a.created_at))}</span></div>
-                  </div>
-                  <div>${pill(a.status)}</div>
-                </header>
-                <div class="btn-row">
-                  <a class="btn btn-navy btn-sm" href="#/worker/jobs/${esc(a.job_id)}">View work</a>
-                </div>
-              </article>`
-                    )
-                    .join('')
-                : `${empty('No applications yet. Work posted by a business appears under Find Work.')}
-                   <div class="btn-row"><a class="btn btn-primary" href="#/worker/jobs">Find work</a></div>`
-            }
+          <div class="section-head"><h2>My applications</h2></div>
+          <p class="muted" style="margin:0 0 10px">${
+            apps.length
+              ? `${apps.length} application${apps.length === 1 ? '' : 's'} sent. Open your applications to follow each one.`
+              : 'No applications yet. Work posted by a business appears under Find Work.'
+          }</p>
+          <div class="btn-row">
+            <a class="btn btn-navy" href="#/worker/applications">My applications</a>
+            <a class="btn btn-ghost" href="#/worker/jobs">Find work</a>
           </div>
         </div>
         ${
