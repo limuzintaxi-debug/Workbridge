@@ -99,8 +99,12 @@ assert.ok(
 );
 ok("Discount section shows other shops' discounted products with picture and prices");
 
-// 3. Never blank while discounted products exist (no other shop yet).
-const ownOnly = shopsPage({ shops: [myShop], products, me });
+// 3. Never blank while discounted products exist (no other shop has any product).
+const ownOnly = shopsPage({
+  shops: [myShop],
+  products: products.filter((product) => product.shop_id === 's1'),
+  me
+});
 const ownDiscountPart = ownOnly.split('aria-label="Discount products"')[1] || '';
 assert.ok(
   ownDiscountPart.includes('My Discounted Buds'),
