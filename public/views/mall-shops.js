@@ -339,9 +339,14 @@ export function shopsPage({ shops = [], products = [], me = null, isAdmin = fals
   const otherDiscounts = products.filter(
     (product) => product.discount && (!myShop || product.shop_id !== myShop.id)
   );
-  const discountProducts = otherDiscounts.length
-    ? otherDiscounts
-    : products.filter((product) => product.discount);
+  const discountProducts = (
+    otherDiscounts.length ? otherDiscounts : products.filter((product) => product.discount)
+  ).map((product) => ({
+    // Older rows may not carry the shop name, so resolve it from the shop list.
+    ...product,
+    shop_name:
+      product.shop_name || (shops.find((shop) => shop.id === product.shop_id) || {}).name || ''
+  }));
 
   const myShopSection = myShop
     ? `<section class="mall-section" aria-label="My Shop">
