@@ -82,9 +82,12 @@ const products = [
 ];
 
 const countOf = (haystack, needle) => haystack.split(needle).length - 1;
+// The nav also carries aria-label="Shops", so scope to the shops section itself.
+const sectionPart = (page) =>
+  page.split('<section class="mall-section" aria-label="Shops">')[1] || '';
 
 const html = shopsPage({ shops: [myShop, otherShop], products, me, isAdmin: false });
-const stackPart = html.split('aria-label="Shops"')[1] || '';
+const stackPart = sectionPart(html);
 
 // 1. One box per shop — the duplicate first shop box is removed.
 assert.equal(countOf(html, 'data-shop="s1"'), 1, 'my shop is rendered exactly once');
@@ -141,7 +144,7 @@ const ownOnly = shopsPage({
   products: products.filter((product) => product.shop_id === 's1'),
   me
 });
-const ownStack = ownOnly.split('aria-label="Shops"')[1] || '';
+const ownStack = sectionPart(ownOnly);
 assert.ok(ownStack.includes('>My Electronics</a>'), 'my only shop is still shown');
 assert.ok(ownStack.includes('My Discounted Buds'), 'with its last product name');
 assert.ok(/Discount Price: 250/.test(ownStack), 'with its last product price');
