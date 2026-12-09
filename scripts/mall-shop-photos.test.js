@@ -172,4 +172,22 @@ assert.ok(/id="product-preview"/.test(form), 'the form previews the chosen photo
 assert.ok(/type="submit"/.test(form), 'the form can be submitted');
 ok('the upload form offers a gallery picker and a camera capture');
 
+// 8. The DISCOUNT label sits at the side of the picture, not over it.
+assert.equal(
+  countOf(stackPart, 'media-with-badge'),
+  2,
+  'each shop picture is wrapped so a label can sit beside it'
+);
+assert.ok(
+  /<div class="product-media">[\s\S]*?<\/div>\s*<span class="discount-badge">DISCOUNT<\/span>/.test(
+    stackPart
+  ),
+  'the DISCOUNT label follows the picture instead of covering it'
+);
+assert.ok(
+  !/<div class="product-media">[^<]*<span class="discount-badge">/.test(stackPart),
+  'no DISCOUNT label is rendered inside the picture box'
+);
+ok('the DISCOUNT label sits at the side of the picture');
+
 console.log(`\n${passed} checks passed`);
