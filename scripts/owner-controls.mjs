@@ -201,14 +201,21 @@ try {
   });
 
   await step('the other Owner Panel pages still load', async () => {
-    await page.goto(`${BASE}/#/owner`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('text=Pending applications');
-    await page.goto(`${BASE}/#/owner/admins`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('#new-admin');
-    await page.goto(`${BASE}/#/owner/booking-button`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('#booking-mode-card');
-    await page.goto(`${BASE}/#/owner/platform`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('h1.panel-title');
+    const routes = [
+      ['#/owner', 'text=Pending applications'],
+      ['#/owner/admins', '#new-admin'],
+      ['#/owner/booking-button', '#booking-mode-card'],
+      ['#/owner/platform', 'h1.panel-title']
+    ];
+    for (const [hash, selector] of routes) {
+      await page.goto(`${BASE}/${hash}`, { waitUntil: 'networkidle' });
+      try {
+        await page.waitForSelector(selector, { timeout: 10000 });
+      } catch {
+        const body = await page.evaluate(() => document.body.innerText);
+        throw new Error(`${hash} did not render ${selector} — page said: ${body.replace(/\s+/g, ' ').slice(0, 400)}`);
+      }
+    }
   });
 
   console.log(`\n${passed} owner panel checks passed\n`);
