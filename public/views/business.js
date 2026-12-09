@@ -26,7 +26,8 @@ const TABS = [
 ];
 
 function shell(path, title, subtitle, body, actions = '') {
-  return panelShell({ title, subtitle, tabs: TABS, path, body, actions });
+  // Navigation is rendered once, in the authenticated header above the page.
+  return panelShell({ title, subtitle, tabs: null, path, body, actions });
 }
 
 async function ownJobs() {

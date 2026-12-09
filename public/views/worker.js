@@ -14,7 +14,9 @@ const TABS = [
 ];
 
 function shell(path, title, subtitle, body) {
-  return panelShell({ title, subtitle, tabs: TABS, path, body });
+  // The panel navigation lives in the authenticated header (WORKER PANEL heading +
+  // nav row at the top), so the page must not render a second navigation row.
+  return panelShell({ title, subtitle, tabs: null, path, body });
 }
 
 async function approvedInstitutions() {
