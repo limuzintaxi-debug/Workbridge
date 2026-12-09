@@ -547,6 +547,37 @@ try {
       'manifest should include a maskable icon'
     );
   });
+
+  await step('administrator password recovery resets the password with a single-use link', async () => {
+    const request = await anon.post('/api/auth/forgot-password', { email: 'admin@workbridge.test' });
+    assert.equal(request.status, 200, request.text);
+    assert.ok(request.json.reset_url, 'an unconfigured mailbox returns the single-use reset link');
+    const expiresIn = new Date(request.json.expires_at).getTime() - Date.now();
+    assert.ok(expiresIn > 25 * 60000 && expiresIn <= 31 * 60000, 'the reset link expires in 30 minutes');
+
+    const token = new URL(request.json.reset_url, BASE).searchParams.get('token');
+    assert.ok(token, 'the reset link must carry a token');
+
+    const reset = await anon.post('/api/auth/reset-password', { token, password: 'Owner#New12345' });
+    assert.equal(reset.status, 200, reset.text);
+    assert.equal(reset.json.role, 'owner', 'the client uses the role to return to the administrator sign in');
+
+    const reuse = await anon.post('/api/auth/reset-password', { token, password: 'Second#Try12345' });
+    assert.equal(reuse.status, 400, 'a reset token must be single use');
+
+    const oldLogin = await anon.post('/api/auth/login', {
+      email: 'admin@workbridge.test',
+      password: 'Admin#12345'
+    });
+    assert.equal(oldLogin.status, 401, 'the previous password must stop working');
+
+    const login = await anon.post('/api/auth/login', {
+      email: 'admin@workbridge.test',
+      password: 'Owner#New12345'
+    });
+    assert.equal(login.status, 200, login.text);
+    assert.equal(login.json.user.role, 'owner', 'the administrator keeps its role after recovery');
+  });
 } catch (error) {
   console.error(`\nFatal: ${error.message}`);
   exitCode = 1;
