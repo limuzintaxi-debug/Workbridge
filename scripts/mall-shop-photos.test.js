@@ -3,9 +3,9 @@
  *
  * Pins the three requested changes:
  *   1. My Shop shows the latest uploaded DISCOUNTED product picture.
- *   2. The Discount section lists other shops' discounted products with the
- *      uploaded picture and the labelled Original / Discount prices, and is
- *      never blank while discounted products exist.
+ *   2. The Discount box shows the COMPLETE shop (name, address, phone) with
+ *      its last discounted product name, price and picture, and is never
+ *      blank while discounted products exist.
  *   3. The product form offers a gallery picker and a camera capture input.
  *
  * Run: node scripts/mall-shop-photos.test.js
@@ -86,18 +86,22 @@ assert.ok(!myShopPart.includes('Plain Cable'), 'My Shop ignores a newer product 
 assert.ok(myShopPart.includes(`src="${PHOTO}"`), 'My Shop shows the uploaded picture');
 ok('My Shop shows the latest uploaded discounted product picture');
 
-// 2. Discount section: other shops' discounted products, picture and labels.
-assert.ok(discountPart.includes('Swiss Rick Watch'), 'discount section lists the other shop product');
-assert.ok(discountPart.includes('Seiko'), 'discount section shows the shop/brand line');
-assert.ok(discountPart.includes('Available'), 'discount section shows availability');
-assert.ok(discountPart.includes('Original Price: 900'), 'discount section shows the original price');
-assert.ok(discountPart.includes('Discount Price: 150'), 'discount section shows the discount price');
-assert.ok(discountPart.includes(`src="${PHOTO}"`), 'discount section shows the uploaded picture');
+// 2. Discount box: the COMPLETE shop plus its last product name and price.
+assert.ok(/class="[^"]*shop-card[^"]*discount-shop[^"]*"/.test(discountPart), 'discount box renders a shop card');
+assert.ok(discountPart.includes('data-shop="s2"'), 'the shop card carries the shop identity');
+assert.ok(discountPart.includes('>Seiko</a>'), 'discount box shows the full shop name');
+assert.ok(discountPart.includes('Jeddah'), 'discount box shows the shop address');
+assert.ok(discountPart.includes('tel:0501111111'), 'discount box shows the shop phone so the buyer can call');
+assert.ok(discountPart.includes('Open Shop'), 'the full shop can be opened from the discount box');
+assert.ok(discountPart.includes('Swiss Rick Watch'), 'discount box shows the last product name');
+assert.ok(discountPart.includes('Original Price: 900'), 'discount box shows the original price');
+assert.ok(discountPart.includes('Discount Price: 150'), 'discount box shows the discount price');
+assert.ok(discountPart.includes(`src="${PHOTO}"`), 'discount box shows the last product picture');
 assert.ok(
   !discountPart.includes('My Discounted Buds'),
-  "discount section shows other shops' products, not the viewer's own"
+  "discount box shows other shops' products, not the viewer's own"
 );
-ok("Discount section shows other shops' discounted products with picture and prices");
+ok('Discount box shows the full shop with its last product name, price and picture');
 
 // 3. Never blank while discounted products exist (no other shop has any product).
 const ownOnly = shopsPage({
@@ -106,12 +110,22 @@ const ownOnly = shopsPage({
   me
 });
 const ownDiscountPart = ownOnly.split('aria-label="Discount products"')[1] || '';
-assert.ok(
-  ownDiscountPart.includes('My Discounted Buds'),
-  'discount section still shows discounted products when no other shop has one'
-);
-assert.ok(!ownDiscountPart.includes('No products listed yet'), 'discount section is not left empty');
-ok('Discount section is never blank while discounted products exist');
+assert.ok(ownDiscountPart.includes('>My Electronics</a>'), 'the full shop still shows when no other shop has one');
+assert.ok(ownDiscountPart.includes('My Discounted Buds'), 'its last product name is shown');
+assert.ok(ownDiscountPart.includes('Discount Price: 250'), 'its last product price is shown');
+assert.ok(!ownDiscountPart.includes('No discounted products yet'), 'discount box is not left empty');
+ok('Discount box is never blank while discounted products exist');
+
+// 3b. A discounted product whose shop is not in the list still gets a card.
+const orphan = shopsPage({
+  shops: [myShop],
+  products: [products[2]],
+  me
+});
+const orphanPart = orphan.split('aria-label="Discount products"')[1] || '';
+assert.ok(orphanPart.includes('Swiss Rick Watch'), 'an unlisted shop product is still listed');
+assert.ok(orphanPart.includes('Seiko'), 'its shop name is resolved from the product row');
+ok('A discounted product with no shop row still appears in the discount box');
 
 // 4. Product form: gallery picker plus camera capture, with preview.
 const form = addProductForm('s1');
