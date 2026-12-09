@@ -185,16 +185,43 @@ export function statCards(entries) {
  * photo, no price and no listing — so the dashboard stays a button screen and
  * the content is opened only after the button is pressed.
  */
-export function dashBoxes({ role = 'worker', rideOpen = true, workLabel = '' } = {}) {
+export function dashBoxes({
+  role = 'worker',
+  rideOpen = true,
+  workLabel = '',
+  rideCount = 0,
+  rideHref = '',
+  job = null,
+  jobHref = '',
+  product = null,
+  vehicle = null
+} = {}) {
   const isBusiness = role === 'business';
   // Each panel names its own work box; the shared helper only supplies the default.
   const workTitle = workLabel || (isBusiness ? 'Post Work' : 'Find Work');
+  const priceText = (amount, currency) => {
+    const value = Number(amount) || 0;
+    if (!value) return '';
+    return `${value.toFixed(2).replace(/\.00$/, '')} ${currency || ''}`.trim();
+  };
+  // A small square picture, with the 📸 mark standing in when nothing was uploaded.
+  const media = (item) =>
+    item && item.image
+      ? `<span class="dash-box-media"><img src="${esc(item.image)}" alt="" loading="lazy" /></span>`
+      : '<span class="dash-box-media" aria-hidden="true">📸</span>';
+
   const rideBox = rideOpen
-    ? `<a class="dash-box" href="${isBusiness ? '#/business/bookings' : '#/worker/ride-bookings'}" data-box="1-ride-booking">
+    ? `<a class="dash-box" href="${esc(
+        rideHref || (isBusiness ? '#/business/bookings' : '#/worker/ride-bookings')
+      )}" data-box="1-ride-booking">
       <span class="dash-box-num">1</span>
       <span class="dash-box-title">Ride Booking</span>
       <span class="dash-box-sub">${
-        isBusiness ? 'Book a car and compare driver offers' : 'Receive ride requests and send offers'
+        rideCount > 0
+          ? `${rideCount} new ride booking${rideCount === 1 ? '' : 's'} — open booking details`
+          : isBusiness
+            ? 'Book a car and compare driver offers'
+            : 'Receive ride requests and send offers'
       }</span>
     </a>`
     : `<div class="dash-box is-closed" data-box="1-ride-booking">
@@ -203,23 +230,70 @@ export function dashBoxes({ role = 'worker', rideOpen = true, workLabel = '' } =
       <span class="dash-box-sub">Ride booking is closed by the admin right now.</span>
     </div>`;
 
-  const mallBox = `<a class="dash-box" href="#/mall?tab=shops" data-box="3-last-product">
-      <span class="dash-box-num">3</span>
-      <span class="dash-box-title">Mall</span>
-      <span class="dash-box-sub">Open the Mall for vehicles and shop products</span>
-    </a>`;
-
-  return `<div class="dash-boxes">
-    ${rideBox}
-    <a class="dash-box" href="${
-      isBusiness ? '#/business/jobs/new' : '#/worker/jobs'
-    }" data-box="2-post-work">
+  // Box 2 shows one work opportunity; the whole box opens that listing's details.
+  const jobBox = job
+    ? `<a class="dash-box has-content" href="${esc(jobHref)}" data-box="2-work-opportunity">
+      <span class="dash-box-num">2</span>
+      <span class="dash-box-title">Work opportunity</span>
+      <span class="dash-box-line">${esc(job.title || 'Open listing')}</span>
+      <span class="dash-box-line is-muted">${esc(
+        [job.category, job.location].filter(Boolean).join(' · ') || 'Open work'
+      )}</span>
+      <span class="dash-box-price">${esc(priceText(job.pay_amount, job.currency))}${
+        job.pay_period ? ` / ${esc(job.pay_period)}` : ''
+      }</span>
+      <span class="dash-box-sub">Click to open more details</span>
+    </a>`
+    : `<a class="dash-box" href="${
+        isBusiness ? '#/business/jobs/new' : '#/worker/jobs'
+      }" data-box="2-post-work">
       <span class="dash-box-num">2</span>
       <span class="dash-box-title">${esc(workTitle)}</span>
       <span class="dash-box-sub">${
         isBusiness ? 'Post a work opportunity for workers' : 'Browse open work and apply'
       }</span>
-    </a>
-    ${mallBox}
+    </a>`;
+
+  // Box 3 shows the last discount item: small photo, price, opens the shop tab.
+  const productBox = product
+    ? `<a class="dash-box has-content" href="#/mall?tab=shops" data-box="3-last-product">
+      <span class="dash-box-num">3</span>
+      <span class="dash-box-title">Last discount item</span>
+      ${media(product)}
+      <span class="dash-box-line">${esc(
+        product.title || product.shop_name || 'Discount item'
+      )}</span>
+      <span class="dash-box-price">${esc(
+        priceText(product.discounted_price || product.original_price, product.currency)
+      )}</span>
+      <span class="dash-box-sub">Click to open more details</span>
+    </a>`
+    : `<a class="dash-box" href="#/mall?tab=shops" data-box="3-last-product">
+      <span class="dash-box-num">3</span>
+      <span class="dash-box-title">Mall</span>
+      <span class="dash-box-sub">Open the Mall for vehicles and shop products</span>
+    </a>`;
+
+  // Box 4 shows one car for sale from the Mall's vehicle listings.
+  const vehicleBox = vehicle
+    ? `<a class="dash-box has-content" href="#/mall?tab=vehicles" data-box="4-car-for-sale">
+      <span class="dash-box-num">4</span>
+      <span class="dash-box-title">Car for sale</span>
+      ${media(vehicle)}
+      <span class="dash-box-line">${esc((vehicle.description || '').slice(0, 70))}</span>
+      <span class="dash-box-price">${esc(priceText(vehicle.price, vehicle.currency))}</span>
+      <span class="dash-box-sub">Click to open more details</span>
+    </a>`
+    : `<a class="dash-box" href="#/mall?tab=vehicles" data-box="4-car-for-sale">
+      <span class="dash-box-num">4</span>
+      <span class="dash-box-title">Car for sale</span>
+      <span class="dash-box-sub">Browse cars for sale in the Mall</span>
+    </a>`;
+
+  return `<div class="dash-boxes">
+    ${rideBox}
+    ${jobBox}
+    ${productBox}
+    ${vehicleBox}
   </div>`;
 }
