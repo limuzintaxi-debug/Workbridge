@@ -9,7 +9,7 @@
  * fallback only, so each new deployment reaches an existing visitor on their
  * next load. /api/ is never intercepted.
  */
-const CACHE = 'workbridge-v28';
+const CACHE = 'workbridge-v29';
 
 const SHELL = [
   '/',
