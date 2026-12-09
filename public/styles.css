@@ -475,6 +475,11 @@ html[dir="rtl"] .split { direction: rtl; }
 .shop-create[open] > .shop-create-toggle::before { content: '−'; }
 .shop-create[open] > .shop-create-toggle { margin-bottom: 10px; }
 .shop-create > .shop-form { margin-top: 0; }
+/* One Discount box that stacks every discount shop downwards. */
+.discount-box { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.discount-box > .discount-shop { margin: 0; }
+.discount-box .shop-phone { margin: 2px 0 8px; }
+.discount-box .shop-slot { margin-top: 12px; }
 /* Discount box: a complete shop card with its last discounted product. */
 .discount-badge.is-static { position: static; }
 .discount-latest { display: grid; gap: 10px; grid-template-columns: 128px 1fr; align-items: start; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #e3e6ec); }
