@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { esc, toast, busy, formObject, ageBadge, pill, money, fmtDate, fmtDateTime, empty } from '../ui.js';
-import { panelShell, jobCard, options, institutionsCard, statCards, invoiceList, dashBoxes, lastShopProduct } from './common.js';
+import { panelShell, jobCard, options, institutionsCard, statCards, invoiceList, dashBoxes } from './common.js';
 
 const TABS = [
   ['#/worker', 'Dashboard'],
@@ -51,17 +51,15 @@ function rideBookingCard(booking) {
 }
 
 async function overview(ctx) {
-  const [appsRes, agrRes, invRes, notifRes, institutions, metaRes, mallRes, rideRes] = await Promise.all([
+  const [appsRes, agrRes, invRes, notifRes, institutions, metaRes, rideRes] = await Promise.all([
     api.get('/applications'),
     api.get('/agreements'),
     api.get('/invoices'),
     api.get('/notifications'),
     approvedInstitutions(),
     api.get('/meta'),
-    api.get('/mall/products').catch(() => ({ products: [] })),
-    // New ride bookings sit in the same listings box as the work listings. A
-    // worker who is not enabled for ride booking gets 403 here, which simply
-    // means there is no ride section to show.
+    // Ride bookings are only counted here. The dashboard shows a button that
+    // opens the bookings page, never a booking listing or a vehicle preview.
     api.get('/ride-bookings').catch(() => ({ bookings: [] }))
   ]);
   const rideOpen = !(ctx.meta && ctx.meta.ride_booking_open === false);
@@ -79,11 +77,7 @@ async function overview(ctx) {
       ['Agreements', (agrRes.agreements || []).length],
       ['Invoices', (invRes.invoices || []).length]
     ])}
-    ${dashBoxes({
-      role: 'worker',
-      rideOpen,
-      product: lastShopProduct(mallRes.products)
-    })}
+    ${dashBoxes({ role: 'worker', rideOpen })}
     <div class="split">
       <div>
         <div class="card">
@@ -95,14 +89,20 @@ async function overview(ctx) {
           }</p>
           <div class="btn-row">
             <a class="btn btn-navy" href="#/worker/applications">My applications</a>
+            <a class="btn btn-ghost" href="#/worker/agreements">Agreements</a>
             <a class="btn btn-ghost" href="#/worker/jobs">Find work</a>
           </div>
         </div>
         ${
           openRides.length
             ? `<div class="card">
-                 <div class="section-head"><h2>New ride bookings</h2><a class="link-quiet" href="#/worker/ride-bookings">See all</a></div>
-                 <div class="list-stack">${openRides.map(rideBookingCard).join('')}</div>
+                 <div class="section-head"><h2>Ride bookings</h2></div>
+                 <p class="muted" style="margin:0 0 10px">${openRides.length} new ride booking${
+                   openRides.length === 1 ? '' : 's'
+                 } waiting for your offer.</p>
+                 <div class="btn-row">
+                   <a class="btn btn-navy" href="#/worker/ride-bookings">View ride bookings</a>
+                 </div>
                </div>`
             : ''
         }
