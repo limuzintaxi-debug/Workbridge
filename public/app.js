@@ -7,13 +7,13 @@ import { initLang, t, langSwitcher, applyDirection, bindLangSwitcher } from './i
 import { bellHtml, initNotifications } from './notify.js?v=28';
 import { initChatPopup } from './chat-popup.js?v=1';
 import * as pub from './views/public.js?v=26';
-import * as worker from './views/worker.js?v=33';
-import * as business from './views/business.js?v=30';
+import * as worker from './views/worker.js?v=34';
+import * as business from './views/business.js?v=31';
 import * as admin from './views/admin.js?v=24';
 import * as docs from './views/docs.js?v=23';
 import * as account from './views/account.js?v=24';
 import * as ride from './views/ride.js?v=24';
-import * as mall from './views/mall.js?v=31';
+import * as mall from './views/mall.js?v=32';
 import * as owner from './views/owner.js?v=27';
 import * as bookings from './views/bookings.js?v=27';
 import * as chat from './views/chat.js?v=26';
