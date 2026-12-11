@@ -204,11 +204,16 @@ export function dashBoxes({
     if (!value) return '';
     return `${value.toFixed(2).replace(/\.00$/, '')} ${currency || ''}`.trim();
   };
-  // A small square picture, with the 📸 mark standing in when nothing was uploaded.
-  const media = (item) =>
-    item && item.image
-      ? `<span class="dash-box-media"><img src="${esc(item.image)}" alt="" loading="lazy" /></span>`
-      : '<span class="dash-box-media" aria-hidden="true">📸</span>';
+  // A small, framed picture. A discount item also carries its DISCOUNT label
+  // written vertically beside the photo, so the label never covers the product.
+  const thumb = (item, { discount = false } = {}) => `<span class="dash-thumb">
+      <span class="dash-thumb-frame">${
+        item && item.image
+          ? `<img src="${esc(item.image)}" alt="" loading="lazy" />`
+          : '<span class="dash-thumb-empty" aria-hidden="true">📸</span>'
+      }</span>
+      ${discount ? '<span class="dash-thumb-flag">DISCOUNT</span>' : ''}
+    </span>`;
 
   const rideBox = rideOpen
     ? `<a class="dash-box" href="${esc(
@@ -254,19 +259,30 @@ export function dashBoxes({
       }</span>
     </a>`;
 
-  // Box 3 shows the last discount item: small photo, price, opens the shop tab.
+  // Box 3 shows the last discount item: a framed picture with its vertical
+  // DISCOUNT label, and the whole box opens that product's full details.
+  const productHref = product && product.id ? `#/mall?product=${product.id}` : '#/mall?tab=shops';
   const productBox = product
-    ? `<a class="dash-box has-content" href="#/mall?tab=shops" data-box="3-last-product">
+    ? `<a class="dash-box has-content" href="${esc(productHref)}" data-box="3-last-product">
       <span class="dash-box-num">3</span>
       <span class="dash-box-title">Last discount item</span>
-      ${media(product)}
-      <span class="dash-box-line">${esc(
-        product.title || product.shop_name || 'Discount item'
-      )}</span>
-      <span class="dash-box-price">${esc(
-        priceText(product.discounted_price || product.original_price, product.currency)
-      )}</span>
-      <span class="dash-box-sub">Click to open more details</span>
+      <span class="dash-box-item">
+        ${thumb(product, { discount: Boolean(product.discount) })}
+        <span class="dash-box-item-body">
+          <span class="dash-box-line">${esc(
+            product.title || product.shop_name || 'Discount item'
+          )}</span>
+          ${
+            product.shop_name
+              ? `<span class="dash-box-line is-muted">${esc(product.shop_name)}</span>`
+              : ''
+          }
+          <span class="dash-box-price">${esc(
+            priceText(product.discounted_price || product.original_price, product.currency)
+          )}</span>
+        </span>
+      </span>
+      <span class="dash-box-sub">Click to open full details</span>
     </a>`
     : `<a class="dash-box" href="#/mall?tab=shops" data-box="3-last-product">
       <span class="dash-box-num">3</span>
@@ -279,7 +295,7 @@ export function dashBoxes({
     ? `<a class="dash-box has-content" href="#/mall?tab=vehicles" data-box="4-car-for-sale">
       <span class="dash-box-num">4</span>
       <span class="dash-box-title">Car for sale</span>
-      ${media(vehicle)}
+      ${thumb(vehicle)}
       <span class="dash-box-line">${esc((vehicle.description || '').slice(0, 70))}</span>
       <span class="dash-box-price">${esc(priceText(vehicle.price, vehicle.currency))}</span>
       <span class="dash-box-sub">Click to open more details</span>
