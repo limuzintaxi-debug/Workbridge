@@ -259,28 +259,32 @@ export function dashBoxes({
       }</span>
     </a>`;
 
-  // Box 3 shows the last discount item: a framed picture with its vertical
-  // DISCOUNT label, and the whole box opens that product's full details.
+  // Box 3 mirrors the product details page the owner approved: the DISCOUNT
+  // label across the top, the picture directly below it and compact details,
+  // so the box reads exactly like the item. The whole box opens the details.
   const productHref = product && product.id ? `#/mall?product=${product.id}` : '#/mall?tab=shops';
   const productBox = product
-    ? `<a class="dash-box has-content" href="${esc(productHref)}" data-box="3-last-product">
+    ? `<a class="dash-box has-content dash-discount-box" href="${esc(productHref)}" data-box="3-last-product">
       <span class="dash-box-num">3</span>
       <span class="dash-box-title">Last discount item</span>
-      <span class="dash-box-item">
-        ${thumb(product, { discount: Boolean(product.discount) })}
-        <span class="dash-box-item-body">
-          <span class="dash-box-line">${esc(
-            product.title || product.shop_name || 'Discount item'
-          )}</span>
-          ${
-            product.shop_name
-              ? `<span class="dash-box-line is-muted">${esc(product.shop_name)}</span>`
-              : ''
-          }
-          <span class="dash-box-price">${esc(
-            priceText(product.discounted_price || product.original_price, product.currency)
-          )}</span>
-        </span>
+      ${product.discount ? '<span class="dash-discount-flag">DISCOUNT</span>' : ''}
+      <span class="dash-discount-shot">${
+        product.image
+          ? `<img src="${esc(product.image)}" alt="" loading="lazy" />`
+          : '<span class="dash-thumb-empty" aria-hidden="true">📸</span>'
+      }</span>
+      <span class="dash-discount-body">
+        <span class="dash-discount-line">${esc(
+          product.title || product.shop_name || 'Discount item'
+        )}</span>
+        ${
+          product.shop_name
+            ? `<span class="dash-discount-line is-muted">${esc(product.shop_name)}</span>`
+            : ''
+        }
+        <span class="dash-discount-price">${esc(
+          priceText(product.discounted_price || product.original_price, product.currency)
+        )}</span>
       </span>
       <span class="dash-box-sub">Click to open full details</span>
     </a>`
