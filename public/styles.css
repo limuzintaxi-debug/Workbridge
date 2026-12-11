@@ -490,8 +490,12 @@ html[dir="rtl"] .split { direction: rtl; }
   place-items: center;
   writing-mode: vertical-rl;
   text-orientation: mixed;
-  padding: 6px 3px;
-  border-radius: 6px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 /* Dashboard boxes 1-3: Ride Booking, Post Work, last shop product. */
 .dash-boxes { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
@@ -506,6 +510,24 @@ html[dir="rtl"] .split { direction: rtl; }
 .dash-product-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .dash-product-body { display: flex; flex-direction: column; font-size: 0.82rem; line-height: 1.3; }
 .dash-product-price { font-weight: 700; color: #d32029; }
+/* Box 3: a small framed product picture with the DISCOUNT label written
+   vertically beside it, so the label never covers the product. */
+.dash-box-item { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.dash-box-item-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dash-thumb { display: flex; align-items: stretch; gap: 6px; flex: 0 0 auto; }
+.dash-thumb-frame { width: 64px; height: 64px; border: 1px solid var(--line, #e3e6ec); border-radius: 10px; overflow: hidden; background: #f4f5f8; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(11, 31, 59, 0.1); }
+.dash-thumb-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dash-thumb-empty { color: #8a93a3; font-size: 1.15rem; }
+.dash-thumb-flag { display: grid; place-items: center; padding: 7px 3px; border-radius: 7px; background: #d32029; color: #fff; font-size: 0.56rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; writing-mode: vertical-rl; text-orientation: mixed; }
+/* Product details page: the full record a dashboard box opens. */
+.product-detail { display: grid; gap: 14px; }
+.product-detail-media .product-media { border-radius: 12px; overflow: hidden; }
+.product-detail-media .media-with-badge > .discount-badge { padding: 12px 6px; font-size: 0.66rem; border-radius: 10px; }
+.product-detail-title { margin: 0; font-size: 1.3rem; }
+.product-detail-status { margin: 0; }
+.product-detail-h2 { margin: 6px 0 0; font-size: 0.95rem; }
+.product-detail-text { margin: 0; white-space: pre-wrap; color: #3c4453; }
+@media (min-width: 760px) { .product-detail { grid-template-columns: 300px minmax(0, 1fr); align-items: start; } }
 @media (max-width: 640px) { .dash-boxes { grid-template-columns: 1fr; } }
 /* Discount box: a complete shop card with its last discounted product. */
 .discount-badge.is-static { position: static; }
