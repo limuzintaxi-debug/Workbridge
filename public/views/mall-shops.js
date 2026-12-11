@@ -497,6 +497,83 @@ export function shopPage({ shop, shops = [], products = [], me = null, isAdmin =
   </div>`;
 }
 
+/* ------------------------------------------------------------- detail page */
+
+/**
+ * One product in full — what a dashboard box opens.
+ *
+ * The large photo keeps its DISCOUNT label written vertically beside it, the
+ * original price stays struck through next to the discounted one, and the whole
+ * description is shown without cutting it short.
+ */
+export function productPage({ product, shop = null, shops = [], me = null, isAdmin = false } = {}) {
+  const isMine = Boolean(me) && (product.owner_id === me.id || isAdmin);
+  const phone = (shop && shop.phone) || '';
+  const shopName = (shop && shop.name) || product.shop_name || '';
+  const shopAddress = (shop && shop.address) || '';
+  const available = !product.status || product.status === 'published';
+  return `<div class="container">
+    <div class="btn-row page-nav">
+      <a class="btn btn-ghost btn-sm" href="#/mall?tab=shops">← Electronic Discount Shop</a>
+      ${
+        shop
+          ? `<a class="btn btn-ghost btn-sm" href="#/mall?shop=${esc(shop.id)}">Open shop</a>`
+          : ''
+      }
+      <a class="btn btn-ghost btn-sm" href="${homeHref(me)}">Home</a>
+    </div>
+    <article class="card product-detail" data-product="${esc(product.id)}">
+      <div class="product-detail-media">
+        <div class="media-with-badge">
+          <div class="product-media">
+            ${
+              product.image
+                ? `<img src="${esc(product.image)}" alt="${esc(
+                    product.title || 'Product'
+                  )}" />`
+                : '<div class="product-media-empty">No photo</div>'
+            }
+          </div>
+          ${product.discount ? '<span class="discount-badge">DISCOUNT</span>' : ''}
+        </div>
+      </div>
+      <div class="product-detail-body">
+        <h1 class="product-detail-title">${esc(product.title || 'Product')}</h1>
+        ${
+          shopName
+            ? `<p class="muted product-shop">${esc(shopName)}${
+                shopAddress ? ` · ${esc(shopAddress)}` : ''
+              }</p>`
+            : ''
+        }
+        <p class="product-detail-status"><span class="pill${
+          available ? ' ok' : ''
+        }">${available ? 'Available' : 'Unavailable'}</span></p>
+        ${priceBlock(product)}
+        <h2 class="product-detail-h2">Full details</h2>
+        <p class="product-detail-text">${esc(
+          product.details || 'No description was added for this product.'
+        )}</p>
+        <div class="btn-row">
+          ${phone ? `<a class="btn btn-navy btn-sm" href="tel:${esc(phone)}">Call Shop</a>` : ''}
+          ${
+            shop
+              ? `<a class="btn btn-ghost btn-sm" href="#/mall?shop=${esc(shop.id)}">Open Shop</a>`
+              : ''
+          }
+          ${
+            isMine
+              ? `<button type="button" class="btn btn-danger btn-sm" data-remove-product="${esc(
+                  product.id
+                )}">Remove</button>`
+              : ''
+          }
+        </div>
+      </div>
+    </article>
+  </div>`;
+}
+
 /* -------------------------------------------------------------- image input */
 
 function readAsDataUrl(file) {
