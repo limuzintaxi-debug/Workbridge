@@ -98,25 +98,35 @@ assert.ok(
 );
 ok('box 2 shows a work opportunity and opens more details');
 
-// 4. Box 3 shows the last discount item as a small framed picture with a
-//    vertical DISCOUNT label, and opens that product's full details.
-assert.ok(workerBoxes.includes('data-box="3-last-product"'));
-assert.ok(workerBoxes.includes('Last discount item'));
-assert.ok(workerBoxes.includes('Used phone'), 'box 3 must show the product name');
+// 4. Box 3 mirrors the product details page: DISCOUNT on top, picture below
+//    it, compact details, and the whole box opens that product's full details.
+const box3 = workerBoxes.slice(
+  workerBoxes.lastIndexOf('<a', workerBoxes.indexOf('data-box="3-last-product"')),
+  workerBoxes.indexOf('data-box="4-car-for-sale"')
+);
+assert.ok(box3.includes('Last discount item'));
+assert.ok(box3.includes('Used phone'), 'box 3 must show the product name');
 assert.ok(
-  workerBoxes.includes('class="dash-thumb-frame"><img src="data:image/png;base64,AAAA"'),
-  'box 3 must show the product photo inside the small framed picture'
+  box3.includes('class="dash-discount-flag">DISCOUNT<'),
+  'box 3 must carry the DISCOUNT label'
 );
 assert.ok(
-  workerBoxes.includes('class="dash-thumb-flag">DISCOUNT<'),
-  'box 3 must carry the DISCOUNT label beside the picture'
+  box3.includes('class="dash-discount-shot"><img src="data:image/png;base64,AAAA"'),
+  'the product photo must sit in the box picture frame'
 );
-assert.ok(workerBoxes.includes('class="dash-box-price">600 SAR'), 'box 3 must show the discount price');
 assert.ok(
-  workerBoxes.includes('href="#/mall?product=product-1"'),
+  box3.indexOf('dash-discount-flag') < box3.indexOf('dash-discount-shot'),
+  'the DISCOUNT label must sit on top and the picture below it'
+);
+assert.ok(
+  box3.includes('class="dash-discount-price">600 SAR'),
+  'box 3 must show the discount price'
+);
+assert.ok(
+  box3.includes('href="#/mall?product=product-1"'),
   'box 3 must open the product full details'
 );
-ok('box 3 shows the last discount item with a framed picture, vertical DISCOUNT label and price');
+ok('box 3 shows DISCOUNT on top, the picture below it and the compact details');
 
 // 5. A product without a photo keeps the 📸 mark instead of an empty box.
 const noPhoto = dashBoxes({
