@@ -13,7 +13,7 @@
  */
 import { api } from '../api.js';
 import { esc, toast, busy, readImageFile } from '../ui.js';
-import { shopsPage, shopPage, mountShops } from './mall-shops.js?v=7';
+import { shopsPage, shopPage, productPage, mountShops } from './mall-shops.js?v=8';
 
 /** Downscale and re-encode a photo so listings stay lightweight. */
 function compress(file, maxSide = 1100, quality = 0.72) {
@@ -77,6 +77,7 @@ const MALL_TABS = [
  * '#/mall'                     -> 'vehicles'  (the Vehicle section)
  * '#/mall?tab=shops'           -> 'shops'     (the Electronic Discount Shop)
  * '#/mall?shop=<id>'           -> 'shop'      (one shop inside that category)
+ * '#/mall?product=<id>'        -> 'product'   (one product in full)
  */
 export function mallCategory(query) {
   const get = (name) => {
@@ -84,6 +85,7 @@ export function mallCategory(query) {
     if (typeof query.get === 'function') return query.get(name);
     return Object.prototype.hasOwnProperty.call(query, name) ? query[name] : null;
   };
+  if (get('product')) return 'product';
   if (get('shop')) return 'shop';
   return String(get('tab') || '').toLowerCase() === 'shops' ? 'shops' : 'vehicles';
 }
@@ -267,6 +269,7 @@ export function mallPage({
   shops = [],
   products = [],
   shop = null,
+  product = null,
   me = null,
   meta = null
 } = {}) {
@@ -302,6 +305,20 @@ export function mallPage({
     return { title: 'WORKBRIDGE MALL — Electronic Discount Shop', html };
   }
 
+  // One product of the Electronic Discount Shop, opened from a dashboard box:
+  // the full details, not a shortened preview.
+  if (category === 'product') {
+    if (!product) {
+      const html = `<div class="container">
+      ${backToShops()}
+      <div class="empty">This product is no longer available.</div>
+    </div>`;
+      return { title: 'WORKBRIDGE MALL — Electronic Discount Shop', html };
+    }
+    const html = productPage({ product, shop, shops, me, isAdmin });
+    return { title: `WORKBRIDGE MALL — ${product.title || 'Product'}`, html };
+  }
+
   // One shop inside the Electronic Discount Shop category.
   if (!shop) {
     const html = `<div class="container">
@@ -324,6 +341,7 @@ export async function mallView(ctx) {
   let shops = [];
   let products = [];
   let shop = null;
+  let product = null;
 
   // Only the selected category's records are fetched, so the page cannot show
   // the other category even if a stale response is still in memory.
@@ -331,7 +349,14 @@ export async function mallView(ctx) {
     vehicles = (await api.get('/mall/vehicles')).vehicles || [];
   } else {
     shops = (await api.get('/mall/shops')).shops || [];
-    if (category === 'shop') {
+    if (category === 'product') {
+      // The product list is the same one the Mall pages use, so the details
+      // page always shows the record the dashboard box was built from.
+      const productId = ctx.query && ctx.query.get ? ctx.query.get('product') : null;
+      products = (await api.get('/mall/products')).products || [];
+      product = products.find((item) => item.id === productId) || null;
+      shop = product ? shops.find((item) => item.id === product.shop_id) || null : null;
+    } else if (category === 'shop') {
       shop = shops.find((item) => item.id === shopId) || null;
       if (shopId) {
         products =
@@ -342,7 +367,7 @@ export async function mallView(ctx) {
     }
   }
 
-  const page = mallPage({ category, vehicles, shops, products, shop, me, meta: ctx.meta });
+  const page = mallPage({ category, vehicles, shops, products, shop, product, me, meta: ctx.meta });
 
   return {
     title: page.title,
