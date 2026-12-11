@@ -4,7 +4,8 @@
  * Pins the requested dashboard layout:
  *   Box 1 = Ride Booking, with the number of new bookings, opens the booking details
  *   Box 2 = Work opportunity, opens that listing's details
- *   Box 3 = Last discount item, small photo + price, opens more details
+ *   Box 3 = Last discount item: small professional picture with a vertical
+ *           DISCOUNT label, and the whole box opens that product's full details
  *   Box 4 = Car for sale, opens the Mall vehicle listings
  *
  * Boxes 2-4 show one real item each; every box is a link that opens the full
@@ -12,6 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { dashBoxes } from '../public/views/common.js';
+import { productPage } from '../public/views/mall-shops.js';
 
 let passed = 0;
 const ok = (name) => {
@@ -36,7 +38,9 @@ const product = {
   discounted_price: 600,
   discount: true,
   currency: 'SAR',
-  image: 'data:image/png;base64,AAAA'
+  image: 'data:image/png;base64,AAAA',
+  details:
+    'iPhone 12, 128 GB, battery health 89 percent. Comes with the original charger, a protective case and a screen protector already fitted. No scratches on the screen, small mark on the back corner. Price is final, inspection welcome at the shop.'
 };
 const vehicle = {
   id: 'vehicle-1',
@@ -94,18 +98,25 @@ assert.ok(
 );
 ok('box 2 shows a work opportunity and opens more details');
 
-// 4. Box 3 shows the last discount item: small photo, price, opens more details.
+// 4. Box 3 shows the last discount item as a small framed picture with a
+//    vertical DISCOUNT label, and opens that product's full details.
 assert.ok(workerBoxes.includes('data-box="3-last-product"'));
 assert.ok(workerBoxes.includes('Last discount item'));
 assert.ok(workerBoxes.includes('Used phone'), 'box 3 must show the product name');
 assert.ok(
-  workerBoxes.includes('class="dash-box-media"><img src="data:image/png;base64,AAAA"'),
-  'box 3 must show the product photo as a small picture'
+  workerBoxes.includes('class="dash-thumb-frame"><img src="data:image/png;base64,AAAA"'),
+  'box 3 must show the product photo inside the small framed picture'
+);
+assert.ok(
+  workerBoxes.includes('class="dash-thumb-flag">DISCOUNT<'),
+  'box 3 must carry the DISCOUNT label beside the picture'
 );
 assert.ok(workerBoxes.includes('class="dash-box-price">600 SAR'), 'box 3 must show the discount price');
-assert.ok(workerBoxes.includes('href="#/mall?tab=shops"'), 'box 3 must open the Mall shop tab');
-assert.ok(workerBoxes.includes('Click to open more details'));
-ok('box 3 shows the last discount item with a small photo and price');
+assert.ok(
+  workerBoxes.includes('href="#/mall?product=product-1"'),
+  'box 3 must open the product full details'
+);
+ok('box 3 shows the last discount item with a framed picture, vertical DISCOUNT label and price');
 
 // 5. A product without a photo keeps the 📸 mark instead of an empty box.
 const noPhoto = dashBoxes({
@@ -138,5 +149,43 @@ assert.equal((businessBoxes.match(/class="dash-box-num"/g) || []).length, 4);
 assert.ok(businessBoxes.includes('data-box="3-last-product"'));
 assert.ok(businessBoxes.includes('data-box="4-car-for-sale"'));
 ok('the worker and business dashboards both render four boxes');
+
+// 9. Opening box 3 shows the full product details, not a shortened preview.
+const shop = {
+  id: 'shop-1',
+  name: 'Al Noor Shop',
+  phone: '+966500000000',
+  address: 'Riyadh, Olaya'
+};
+const details = productPage({ product, shop, shops: [shop] });
+assert.ok(details.includes('Used phone'), 'the details page must show the product name');
+assert.ok(
+  details.includes('Al Noor Shop · Riyadh, Olaya'),
+  'the details page must show the shop name and address'
+);
+assert.ok(
+  details.includes(product.details),
+  'the details page must show the complete description without cutting it'
+);
+assert.ok(details.includes('600') && details.includes('900'), 'both prices must be shown');
+assert.ok(details.includes('SAR'), 'the currency must be shown');
+assert.ok(
+  details.includes('href="tel:+966500000000"'),
+  'the details page must offer the shop phone number'
+);
+assert.ok(details.includes('href="#/mall?shop=shop-1"'), 'the details page must link back to the shop');
+ok('opening box 3 shows the full product details with both prices and the shop contact');
+
+// 10. The full details keep the DISCOUNT label vertical and the large picture.
+assert.ok(
+  details.includes('<span class="discount-badge">DISCOUNT</span>'),
+  'the details page must keep the DISCOUNT label'
+);
+assert.ok(
+  details.includes('class="media-with-badge"') && details.includes('class="product-media"'),
+  'the details page must show the large product picture with the label beside it'
+);
+assert.ok(!productPage({ product: { ...product, discount: false }, shop }).includes('DISCOUNT'));
+ok('the details page keeps the vertical DISCOUNT label beside the large picture');
 
 console.log(`\n${passed} checks passed`);
